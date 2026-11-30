@@ -30,3 +30,10 @@ export { default as ValidationStatus } from './skills/ValidationStatus'
 export { default as ResumeUpload } from './resume/ResumeUpload'
 export { default as ResumePreview } from './resume/ResumePreview'
 export { default as ExtractedPreview } from './resume/ExtractedPreview'
+
+// Certifications
+export { default as CertificationsManager } from './certification/certificate_manage'
+export { default as Certificate_manage } from './certification/certificate_manage'
+
+// Growth & Benchmarks
+export { default as GapAnalysis } from './growth/GapAnalysis'

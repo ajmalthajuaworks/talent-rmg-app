@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
-import { Auth, Sidebar, TopNavbar, ProfileOverview, ProfileSetup, ResumeUpload, ProjectsManager, SkillsManager, ValidationStatus, ResumePreview, RoadmapModal } from './components'
+import { Auth, Sidebar, TopNavbar, ProfileOverview, ProfileSetup, ResumeUpload, ProjectsManager, SkillsManager, ValidationStatus, ResumePreview, RoadmapModal, CertificationsManager, GapAnalysis } from './components'
 import { mapExtractedCompetencies, INITIAL_DEMO_COMPETENCIES } from './data/initialData'
-import { getProjectsApi, addProjectApi, updateProjectApi, deleteProjectApi, getCompetenciesApi, submitCompetencyRatingApi, deleteCompetencyRatingApi, logoutApi, updateProfileApi, completeReminderApi } from './api'
+import { getProjectsApi, addProjectApi, updateProjectApi, deleteProjectApi, getCompetenciesApi, submitCompetencyRatingApi, deleteCompetencyRatingApi, logoutApi, updateProfileApi, completeReminderApi, getCertificationsApi, addCertificationApi, deleteCertificationApi } from './api'
 
 export default function App() {
   const [user, setUser] = useState(null)
@@ -10,6 +10,7 @@ export default function App() {
   const [feedbackMsg, setFeedbackMsg] = useState('')
   const [projects, setProjects] = useState([])
   const [competencies, setCompetencies] = useState(INITIAL_DEMO_COMPETENCIES)
+  const [certifications, setCertifications] = useState([])
   const [profile, setProfile] = useState({
     employee_id: '', designation: '', department: '', phone: '', location: '', summary: '',
     years_of_experience: '', linkedin_url: '', user: { first_name: '', last_name: '', username: '', email: '' }
@@ -22,6 +23,7 @@ export default function App() {
     if (!empId) return
     getProjectsApi(empId).then((d) => { const l = Array.isArray(d) ? d : d?.results; if (Array.isArray(l)) setProjects(l) }).catch(() => {})
     getCompetenciesApi(empId).then((d) => { const l = Array.isArray(d) ? d : d?.results; if (Array.isArray(l)) setCompetencies(l) }).catch(() => {})
+    getCertificationsApi(empId).then((d) => { const l = Array.isArray(d) ? d : d?.results; if (Array.isArray(l)) setCertifications(l) }).catch(() => {})
   }
 
   const notify = (msg) => { setFeedbackMsg(msg); setTimeout(() => setFeedbackMsg(''), 4500) }
@@ -35,12 +37,8 @@ export default function App() {
 
   const handleLogout = async () => {
     try { await logoutApi() } catch {}
-    setUser(null)
-    setProfile({ employee_id: '', designation: '', department: '', user: { first_name: '', last_name: '', username: '', email: '' } })
-    setProjects([])
-    setCompetencies([])
-    localStorage.clear()
-    sessionStorage.clear()
+    setUser(null); setProfile({ employee_id: '', designation: '', department: '', user: { first_name: '', last_name: '', username: '', email: '' } })
+    setProjects([]); setCompetencies([]); setCertifications([]); localStorage.clear(); sessionStorage.clear()
   }
 
   const handleSaveProfile = async (updated) => {
@@ -65,32 +63,23 @@ export default function App() {
       const res = await completeReminderApi(profile?.id || user?.profile?.id)
       const p = res?.profile || { ...profile, reminder_status: 'COMPLETED_BY_EMPLOYEE', needs_project_update: false }
       setProfile(p); if (user) setUser((prev) => ({ ...prev, profile: p }))
-    } catch {
-      setProfile((prev) => ({ ...prev, reminder_status: 'COMPLETED_BY_EMPLOYEE' }))
-    }
+    } catch { setProfile((prev) => ({ ...prev, reminder_status: 'COMPLETED_BY_EMPLOYEE' })) }
     notify('Project portfolio reminder marked as completed!')
   }
 
   const handleAddProject = async (p) => {
-    try {
-      const created = await addProjectApi({ ...p, employee: profile?.id || user?.profile?.id })
-      setProjects([created, ...projects])
-    } catch { setProjects([{ ...p, id: Date.now() }, ...projects]) }
+    try { const c = await addProjectApi({ ...p, employee: profile?.id || user?.profile?.id }); setProjects([c, ...projects]) }
+    catch { setProjects([{ ...p, id: Date.now() }, ...projects]) }
     notify(`Project "${p.project_name}" added.`)
   }
-
   const handleUpdateProject = async (id, fields) => {
-    try {
-      const updated = await updateProjectApi(id, fields)
-      setProjects(projects.map((p) => (p.id === id ? { ...p, ...updated } : p)))
-    } catch { setProjects(projects.map((p) => (p.id === id ? { ...p, ...fields } : p))) }
+    try { const u = await updateProjectApi(id, fields); setProjects(projects.map((p) => (p.id === id ? { ...p, ...u } : p))) }
+    catch { setProjects(projects.map((p) => (p.id === id ? { ...p, ...fields } : p))) }
     notify('Project details updated.')
   }
-
   const handleDeleteProject = async (id) => {
     try { await deleteProjectApi(id, profile?.id || user?.profile?.id) } catch {}
-    setProjects(projects.filter((p) => p.id !== id))
-    notify('Project removed.')
+    setProjects(projects.filter((p) => p.id !== id)); notify('Project removed.')
   }
 
   const handleAddOrUpdateRating = async (c) => {
@@ -148,13 +137,24 @@ export default function App() {
     const empId = profile?.id || user?.profile?.id
     const newProjs = extracted.extractedProjects.map((p, i) => ({ ...p, id: Date.now() + i, employee: empId }))
     const newComps = mapExtractedCompetencies(extracted.extractedSkills, newProjs)
-    setProjects([...newProjs, ...projects])
-    setCompetencies([...newComps, ...competencies])
-    setCurrentTab('projects')
+    setProjects([...newProjs, ...projects]); setCompetencies([...newComps, ...competencies]); setCurrentTab('projects')
     notify(`Imported ${newProjs.length} projects and ${newComps.length} skills!`)
     for (const p of newProjs) { try { await addProjectApi(p) } catch {} }
     for (const c of newComps) { try { await submitCompetencyRatingApi({ employee: empId, skill: c.skill_id, self_assessed_rating: c.self_assessed_rating, validation_status: 'PENDING' }) } catch {} }
   }
+
+  const handleAddCertification = async (data) => {
+    const empId = profile?.id || user?.profile?.id
+    try { const created = await addCertificationApi({ ...data, employee: empId }); setCertifications([created, ...certifications]) }
+    catch { setCertifications([{ ...data, id: Date.now() }, ...certifications]) }
+    notify(`Certification "${data.name}" added.`)
+  }
+  const handleDeleteCertification = async (id) => {
+    try { await deleteCertificationApi(id) } catch {}
+    setCertifications(certifications.filter((c) => c.id !== id)); notify('Certification removed.')
+  }
+
+  
 
   if (!user) return <Auth onAuthSuccess={handleAuthSuccess} />
   const actionRequiredCount = competencies.filter(c => c.validation_status === 'REJECTED' || c.validation_status === 'REVISED').length
@@ -183,12 +183,11 @@ export default function App() {
             />
           )}
           {currentTab === 'resume' && <ResumePreview profile={profile} projects={projects} competencies={competencies} />}
-          {(currentTab === 'gap-analysis' || currentTab === 'certifications') && (
-            <div className="card" style={{ padding: '36px', textAlign: 'center', color: '#64748b' }}>
-              <div style={{ fontSize: '36px', marginBottom: '8px' }}>{currentTab === 'gap-analysis' ? '📊' : '🎓'}</div>
-              <h3 style={{ fontSize: '16px', fontWeight: '800', color: '#0f172a' }}>{currentTab === 'gap-analysis' ? 'Competency Gap Analysis' : 'Professional Certifications'}</h3>
-              <p style={{ fontSize: '13px', marginTop: '4px' }}>Benchmark verified competencies against client requirements.</p>
-            </div>
+          {currentTab === 'gap-analysis' && (
+            <GapAnalysis competencies={competencies} projects={projects} onAddOrUpdateRating={handleAddOrUpdateRating} onNavigate={setCurrentTab} />
+          )}
+          {currentTab === 'certifications' && (
+            <CertificationsManager certifications={certifications} onAddCertification={handleAddCertification} onDeleteCertification={handleDeleteCertification} />
           )}
         </div>
       </main>

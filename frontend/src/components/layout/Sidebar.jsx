@@ -43,7 +43,6 @@ export default function Sidebar({
 
       <button className={`nav-item ${currentTab === 'resume-upload' ? 'active' : ''}`} onClick={() => setCurrentTab('resume-upload')}>
         <span>🤖</span> AI Recommendations
-        <span className="nav-badge" style={{ background: '#ea580c', color: '#fff', borderRadius: '50%', minWidth: '18px', height: '18px', display: 'grid', placeItems: 'center', padding: '0 4px', fontSize: '11px', fontWeight: '800' }}>3</span>
       </button>
 
       <button className={`nav-item ${currentTab === 'validation-status' ? 'active' : ''}`} onClick={() => setCurrentTab('validation-status')}>

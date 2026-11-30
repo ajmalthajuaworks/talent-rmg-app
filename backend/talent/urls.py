@@ -1,7 +1,7 @@
 from django.urls import path, include
 from rest_framework.routers import DefaultRouter
 from .views import (
-    EmployeeProfileViewSet, SkillViewSet, ProjectExperienceViewSet, CompetencyRatingViewSet,
+    EmployeeProfileViewSet, SkillViewSet, ProjectExperienceViewSet, CompetencyRatingViewSet, CertificationViewSet,
     login_page, signup_page, logout_view, dashboard_view, profile_update,
     project_add, project_delete, project_validate, skill_add, skill_delete, competency_validate,
     admin_login_page, admin_logout_view, me_view, send_employee_feedback,
@@ -14,6 +14,7 @@ router.register(r'employees', EmployeeProfileViewSet)
 router.register(r'skills', SkillViewSet)
 router.register(r'experiences', ProjectExperienceViewSet)
 router.register(r'competencies', CompetencyRatingViewSet)
+router.register(r'certifications', CertificationViewSet)
 
 urlpatterns = [
     path('dashboard/', dashboard_view, name='dashboard'),

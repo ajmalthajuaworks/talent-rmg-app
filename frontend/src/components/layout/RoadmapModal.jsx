@@ -19,7 +19,7 @@ export default function RoadmapModal({ isOpen, onClose }) {
     {
       week: 'Week 2',
       title: 'Skill Evidence Mapping, AI Recommendations & Validation Feedback',
-      status: 'Current Week (Active)',
+      status: 'Complete',
       badgeClass: 'badge-approved',
       items: [
         'ENG-O05: Map each project experience to relevant technical skills, domain skills, and functional roles.',
@@ -31,8 +31,8 @@ export default function RoadmapModal({ isOpen, onClose }) {
     {
       week: 'Week 3',
       title: 'Competency Gap Analysis, Adjacent Skills & Certifications',
-      status: 'Planned for Week 3',
-      badgeClass: 'badge-draft',
+      status: 'Current Week (Active)',
+      badgeClass: 'badge-approved',
       items: [
         'ENG-O12: Identify profile information gaps (missing project objectives, responsibilities, or technologies).',
         'ENG-O13: Identify competency gaps by comparing current ratings against target engineering career profiles.',

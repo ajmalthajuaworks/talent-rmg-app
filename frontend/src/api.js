@@ -125,6 +125,25 @@ export async function deleteCompetencyRatingApi(ratingId) {
   }
 }
 
+// ── Certifications APIs ──────────────────────────────────────────
+export async function getCertificationsApi(employeeId) {
+  const query = employeeId ? `?employee=${employeeId}` : ''
+  return request(`/certifications/${query}`)
+}
+
+export async function addCertificationApi(certData) {
+  return request('/certifications/', {
+    method: 'POST',
+    body: JSON.stringify(certData),
+  })
+}
+
+export async function deleteCertificationApi(certId) {
+  return request(`/certifications/${certId}/`, {
+    method: 'DELETE',
+  })
+}
+
 // ── AI Resume Parsing API ───────────────────────────────────────────────────
 export async function parseResumeApi(fileOrText) {
   try {

@@ -29,6 +29,21 @@ export default function ProjectCard({ project, onEdit, onMapSkills, onDelete, is
     cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '5px'
   }
 
+  // Audit Project-Level Information Gaps (ENG-O12)
+  const infoGaps = []
+  if (!project.business_problem || project.business_problem.trim() === '') {
+    infoGaps.push('Missing business problem statement')
+  }
+  if (!project.individual_responsibilities || project.individual_responsibilities.trim() === '') {
+    infoGaps.push('Missing individual responsibilities')
+  }
+  if (!project.measurable_achievements || project.measurable_achievements.trim() === '') {
+    infoGaps.push('Missing measurable / quantifiable achievements')
+  }
+  if (!project.technology_stack || project.technology_stack.trim() === '') {
+    infoGaps.push('No technologies tagged in stack')
+  }
+
   return (
     <div style={{ paddingTop: '18px', paddingBottom: '20px', borderBottom: isLast ? 'none' : '1px solid #f1f5f9' }}>
       {/* Row 1: Bullseye Bullet + Title + Current Badge */}
@@ -68,6 +83,20 @@ export default function ProjectCard({ project, onEdit, onMapSkills, onDelete, is
               {tech}
             </span>
           ))}
+        </div>
+      )}
+
+      {/* Information Gaps Audit Warning (ENG-O12) */}
+      {infoGaps.length > 0 && (
+        <div style={{ marginLeft: '27px', marginBottom: '12px', padding: '8px 12px', background: '#fffbeb', border: '1px solid #fde68a', borderRadius: '6px' }}>
+          <div style={{ fontSize: '12px', fontWeight: '700', color: '#b45309', display: 'flex', alignItems: 'center', gap: '6px' }}>
+            <span>⚠️ Information Gaps Detected (ENG-O12):</span>
+          </div>
+          <ul style={{ margin: '4px 0 0 16px', padding: 0, fontSize: '11.5px', color: '#78350f' }}>
+            {infoGaps.map((gap, i) => (
+              <li key={i}>{gap}</li>
+            ))}
+          </ul>
         </div>
       )}
 

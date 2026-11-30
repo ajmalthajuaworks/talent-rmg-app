@@ -83,7 +83,6 @@ export default function ValidationStatus({ competencies, projects, onAddOrUpdate
             <span style={{ background: '#dcfce7', color: '#16a34a', width: '22px', height: '22px', borderRadius: '5px', display: 'grid', placeItems: 'center', fontSize: '13px', fontWeight: '800' }}>✓</span>
             <span style={{ fontSize: '16px', fontWeight: '800', color: '#0f172a' }}>Competency Validation Status</span>
           </div>
-          <span style={{ background: '#e0f2fe', color: '#0284c7', padding: '3px 10px', borderRadius: '6px', fontSize: '11.5px', fontWeight: '700' }}>ENG-O11</span>
         </div>
 
         {/* Filter Navigation Tabs */}
