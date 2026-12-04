@@ -45,3 +45,17 @@ class CompetencyRatingSerializer(serializers.ModelSerializer):
             full = obj.employee.user.get_full_name()
             return full if full.strip() else obj.employee.user.username
         return 'Unknown'
+from .models import EmployeeProfile, Skill, ProjectExperience, CompetencyRating, Certification
+
+class CertificationSerializer(serializers.ModelSerializer):
+    employee_name = serializers.SerializerMethodField(read_only=True)
+
+    class Meta:
+        model = Certification
+        fields = '__all__'
+
+    def get_employee_name(self, obj):
+        if obj.employee and obj.employee.user:
+            full = obj.employee.user.get_full_name()
+            return full if full.strip() else obj.employee.user.username
+        return 'Unknown'
