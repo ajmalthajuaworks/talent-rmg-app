@@ -1,5 +1,5 @@
-from django.db import models
 from django.contrib.auth.models import User
+from django.db import models
 
 # --- CHOICES DEFINED IN THE PROJECT SPECIFICATION ---
 
@@ -26,6 +26,19 @@ VALIDATION_STATUS_CHOICES = [
     ('REVISED', 'Revised by Manager'),
 ]
 
+REMINDER_STATUS_CHOICES = [
+    ('NONE', 'None'),
+    ('ACTION_REQUIRED', 'Action Required'),
+    ('COMPLETED_BY_EMPLOYEE', 'Completed by Employee'),
+]
+
+CERTIFICATION_STATUS_CHOICES = [
+    ('ACTIVE', 'Active / Valid'),
+    ('EXPIRING_SOON', 'Expiring Soon'),
+    ('EXPIRED', 'Expired'),
+    ('VERIFIED', 'Verified by Admin'),
+]
+
 
 # --- MODELS ---
 
@@ -38,10 +51,21 @@ class EmployeeProfile(models.Model):
     employee_id = models.CharField(max_length=20, unique=True)
     designation = models.CharField(max_length=100)
     department = models.CharField(max_length=100)
+    phone = models.CharField(max_length=50, blank=True, null=True)
+    location = models.CharField(max_length=150, blank=True, null=True)
+    summary = models.TextField(blank=True, null=True)
+    years_of_experience = models.CharField(max_length=50, blank=True, null=True)
+    linkedin_url = models.CharField(max_length=255, blank=True, null=True)
     
     # Profile Status tracking
     is_profile_complete = models.BooleanField(default=False)
     last_substantive_update = models.DateTimeField(auto_now=True)
+    
+    # Admin Communication & Reminder tracking
+    admin_feedback = models.TextField(blank=True, null=True)
+    needs_project_update = models.BooleanField(default=False)
+    project_reminder_sent_at = models.DateTimeField(null=True, blank=True)
+    reminder_status = models.CharField(max_length=30, choices=REMINDER_STATUS_CHOICES, default='NONE')
     
     def __str__(self):
         return f"{self.user.first_name} {self.user.last_name} - {self.employee_id}"
@@ -74,8 +98,8 @@ class ProjectExperience(models.Model):
     end_date = models.DateField(null=True, blank=True) # Blank if current project
     
     business_problem = models.TextField(blank=True, null=True)
-    technology_stack = models.TextField(help_text="Comma separated list of technologies used")
-    individual_responsibilities = models.TextField()
+    technology_stack = models.TextField(help_text="Comma separated list of technologies used", blank=True, default='')
+    individual_responsibilities = models.TextField(blank=True, default='')
     measurable_achievements = models.TextField(blank=True, null=True)
     validation_status = models.CharField(max_length=20, choices=VALIDATION_STATUS_CHOICES, default='PENDING')
 
@@ -110,3 +134,24 @@ class CompetencyRating(models.Model):
 
     def __str__(self):
         return f"{self.employee.user.username} - {self.skill.name} ({self.validation_status})"
+
+
+    
+
+class Certification(models.Model):
+    """
+    Professional certifications and training credentials (ENG-O15).
+    """
+    employee = models.ForeignKey(EmployeeProfile, on_delete=models.CASCADE, related_name='certifications')
+    name = models.CharField(max_length=200) # e.g. AWS Certified Solutions Architect - Associate
+    issuing_organization = models.CharField(max_length=150) # e.g. Amazon Web Services, Microsoft, CNCF
+    credential_id = models.CharField(max_length=100, blank=True, null=True)
+    credential_url = models.URLField(max_length=500, blank=True, null=True)
+    issue_date = models.DateField()
+    expiration_date = models.DateField(null=True, blank=True) # Blank if does not expire
+    does_not_expire = models.BooleanField(default=False)
+    verification_status = models.CharField(max_length=20, choices=CERTIFICATION_STATUS_CHOICES, default='ACTIVE')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"{self.name} - {self.issuing_organization} ({self.employee.user.username})"

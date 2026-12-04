@@ -1,7 +1,9 @@
 // api.js — Central API service for TalentRMG React Frontend
+import { simulateResumeExtraction } from './data/initialData'
 
 async function request(endpoint, options = {}) {
-  const defaultHeaders = {
+  const isForm = options.body instanceof FormData
+  const defaultHeaders = isForm ? { 'Accept': 'application/json' } : {
     'Accept': 'application/json',
     'Content-Type': 'application/json',
   }
@@ -15,7 +17,7 @@ async function request(endpoint, options = {}) {
     },
   }
 
-  let res = null
+  let res
   try {
     res = await fetch(`/api/talent${endpoint}`, config)
   } catch {
@@ -26,7 +28,7 @@ async function request(endpoint, options = {}) {
     try {
       const directRes = await fetch(`http://127.0.0.1:8000/api/talent${endpoint}`, config)
       if (directRes && directRes.status !== 404) res = directRes
-    } catch {}
+    } catch (err) { console.warn(err) }
   }
 
   if (!res) throw new Error('Backend server is not reachable.')
@@ -62,6 +64,11 @@ export async function updateProfileApi(data) {
   })
 }
 
+export async function completeReminderApi(employeeId) {
+  const url = employeeId ? `/employees/${employeeId}/complete-reminder/` : '/profile/complete-reminder/'
+  return request(url, { method: 'POST' })
+}
+
 // ── Projects APIs (Add, Edit, Delete, View) ──────────────────────────────────
 export async function getProjectsApi(employeeId) {
   const query = employeeId ? `?employee=${employeeId}` : ''
@@ -69,20 +76,28 @@ export async function getProjectsApi(employeeId) {
 }
 
 export async function addProjectApi(projectData) {
+  const payload = {
+    ...projectData,
+    end_date: projectData.end_date ? projectData.end_date : null
+  }
   try {
-    return await request('/projects/add/', { method: 'POST', body: JSON.stringify(projectData) })
+    return await request('/projects/add/', { method: 'POST', body: JSON.stringify(payload) })
   } catch {
-    return await request('/experiences/', { method: 'POST', body: JSON.stringify(projectData) })
+    return await request('/experiences/', { method: 'POST', body: JSON.stringify(payload) })
   }
 }
 
 export async function updateProjectApi(projectId, projectData) {
-  return request(`/experiences/${projectId}/`, { method: 'PATCH', body: JSON.stringify(projectData) })
+  const payload = {
+    ...projectData,
+    end_date: projectData.end_date ? projectData.end_date : null
+  }
+  return request(`/experiences/${projectId}/`, { method: 'PATCH', body: JSON.stringify(payload) })
 }
 
-export async function deleteProjectApi(projectId) {
+export async function deleteProjectApi(projectId, employeeId) {
   try {
-    return await request(`/projects/${projectId}/delete/`, { method: 'POST' })
+    return await request(`/projects/${projectId}/delete/`, { method: 'POST', body: JSON.stringify({ employee: employeeId }) })
   } catch {
     return await request(`/experiences/${projectId}/`, { method: 'DELETE' })
   }
@@ -103,6 +118,9 @@ export async function submitCompetencyRatingApi(data) {
   try {
     return await request('/skills/add/', { method: 'POST', body: JSON.stringify(data) })
   } catch {
+    if (data.id && typeof data.id === 'number' && data.id < 1000000000) {
+      try { return await request(`/competencies/${data.id}/`, { method: 'PATCH', body: JSON.stringify(data) }) } catch (err) { console.warn(err) }
+    }
     return await request('/competencies/', { method: 'POST', body: JSON.stringify(data) })
   }
 }
@@ -113,6 +131,47 @@ export async function deleteCompetencyRatingApi(ratingId) {
   } catch {
     return await request(`/competencies/${ratingId}/`, { method: 'DELETE' })
   }
+}
+
+// ── Certifications APIs ──────────────────────────────────────────
+export async function getCertificationsApi(employeeId) {
+  const query = employeeId ? `?employee=${employeeId}` : ''
+  return request(`/certifications/${query}`)
+}
+
+export async function addCertificationApi(certData) {
+  return request('/certifications/', {
+    method: 'POST',
+    body: JSON.stringify(certData),
+  })
+}
+
+export async function deleteCertificationApi(certId) {
+  return request(`/certifications/${certId}/`, {
+    method: 'DELETE',
+  })
+}
+
+// ── AI Resume Parsing API ───────────────────────────────────────────────────
+export async function parseResumeApi(fileOrText) {
+  try {
+    let res = null
+    if (fileOrText instanceof File || fileOrText instanceof Blob) {
+      const fd = new FormData()
+      fd.append('resume', fileOrText)
+      res = await request('/resume/parse/', { method: 'POST', body: fd })
+    } else if (typeof fileOrText === 'string') {
+      res = await request('/resume/parse/', {
+        method: 'POST',
+        body: JSON.stringify({ resume_text: fileOrText })
+      })
+    }
+    if (res && res.data) return res.data
+    if (res && res.extractedSkills) return res
+  } catch (err) {
+    console.warn('Backend AI resume parsing failed, using client heuristic fallback:', err)
+  }
+  return simulateResumeExtraction(fileOrText)
 }
 
 export { DEFAULT_SKILL_TAXONOMY, simulateResumeExtraction } from './data/initialData'

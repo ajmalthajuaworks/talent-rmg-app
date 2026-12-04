@@ -1,12 +1,54 @@
 # views.py — Re-exports modular controllers to maintain clean line-count and backwards compatibility
-from .viewsets import EmployeeProfileViewSet, SkillViewSet, ProjectExperienceViewSet, CompetencyRatingViewSet
-from .auth_views import login_page, signup_page, logout_view, me_view
 from .admin_auth_views import admin_login_page, admin_logout_view
-from .portal_views import dashboard_view, profile_update, project_add, project_delete, project_validate, skill_add, skill_delete, competency_validate
+from .auth_views import login_page, logout_view, me_view, signup_page
+from .feedback_views import (
+    employee_complete_reminder,
+    send_employee_feedback,
+    toggle_profile_completeness,
+    withdraw_employee_reminder,
+)
+from .portal_views import (
+    competency_validate,
+    dashboard_view,
+    profile_update,
+    project_add,
+    project_delete,
+    project_validate,
+    skill_add,
+    skill_delete,
+)
+from .resume_parser import resume_parse_view
+from .viewsets import (
+    CertificationViewSet,
+    CompetencyRatingViewSet,
+    EmployeeProfileViewSet,
+    ProjectExperienceViewSet,
+    SkillViewSet,
+)
 
 __all__ = [
-    'EmployeeProfileViewSet', 'SkillViewSet', 'ProjectExperienceViewSet', 'CompetencyRatingViewSet',
-    'login_page', 'signup_page', 'logout_view', 'me_view', 'dashboard_view',
-    'profile_update', 'project_add', 'project_delete', 'project_validate', 'skill_add', 'skill_delete', 'competency_validate',
-    'admin_login_page', 'admin_logout_view'
+    'CertificationViewSet',
+    'CompetencyRatingViewSet',
+    'EmployeeProfileViewSet',
+    'ProjectExperienceViewSet',
+    'SkillViewSet',
+    'admin_login_page',
+    'admin_logout_view',
+    'competency_validate',
+    'dashboard_view',
+    'employee_complete_reminder',
+    'login_page',
+    'logout_view',
+    'me_view',
+    'profile_update',
+    'project_add',
+    'project_delete',
+    'project_validate',
+    'resume_parse_view',
+    'send_employee_feedback',
+    'signup_page',
+    'skill_add',
+    'skill_delete',
+    'toggle_profile_completeness',
+    'withdraw_employee_reminder'
 ]

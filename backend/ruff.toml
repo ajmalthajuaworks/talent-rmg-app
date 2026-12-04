@@ -1,0 +1,7 @@
+line-length = 120
+
+[lint]
+extend-ignore = ["RUF012"] # Django migrations & DRF Meta classes use mutable class attributes by design
+
+[lint.per-file-ignores]
+"*/migrations/*" = ["ALL"]

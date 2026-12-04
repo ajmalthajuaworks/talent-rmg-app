@@ -1,5 +1,13 @@
 from django.contrib import admin
-from .models import EmployeeProfile, Skill, ProjectExperience, CompetencyRating
+
+from .models import (
+    Certification,
+    CompetencyRating,
+    EmployeeProfile,
+    ProjectExperience,
+    Skill,
+)
+
 
 @admin.register(EmployeeProfile)
 class EmployeeProfileAdmin(admin.ModelAdmin):
@@ -24,3 +32,9 @@ class CompetencyRatingAdmin(admin.ModelAdmin):
     list_display = ('employee', 'skill', 'self_assessed_rating', 'approved_rating', 'validation_status')
     list_filter = ('validation_status', 'skill__dimension')
     search_fields = ('employee__user__last_name', 'skill__name')
+
+@admin.register(Certification)
+class CertificationAdmin(admin.ModelAdmin):
+    list_display = ('name', 'employee', 'issuing_organization', 'issue_date', 'expiration_date', 'verification_status')
+    list_filter = ('issuing_organization', 'verification_status')
+    search_fields = ('name', 'issuing_organization', 'credential_id', 'employee__user__username')

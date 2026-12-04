@@ -1,11 +1,21 @@
 # viewsets.py — Django REST Framework ViewSets with strict user data isolation
 from rest_framework import viewsets
-from rest_framework.permissions import AllowAny
-from .models import EmployeeProfile, Skill, ProjectExperience, CompetencyRating
-from .serializers import (
-    EmployeeProfileSerializer, SkillSerializer,
-    ProjectExperienceSerializer, CompetencyRatingSerializer
+
+from .models import (
+    Certification,
+    CompetencyRating,
+    EmployeeProfile,
+    ProjectExperience,
+    Skill,
 )
+from .serializers import (
+    CertificationSerializer,
+    CompetencyRatingSerializer,
+    EmployeeProfileSerializer,
+    ProjectExperienceSerializer,
+    SkillSerializer,
+)
+
 
 class EmployeeProfileViewSet(viewsets.ModelViewSet):
     queryset = EmployeeProfile.objects.all()
@@ -39,7 +49,7 @@ class ProjectExperienceViewSet(viewsets.ModelViewSet):
             return ProjectExperience.objects.filter(employee__user=user)
         if emp_id:
             return ProjectExperience.objects.filter(employee_id=emp_id)
-        return ProjectExperience.objects.none()
+        return ProjectExperience.objects.all()
 
     def perform_create(self, serializer):
         user = self.request.user
@@ -61,7 +71,7 @@ class CompetencyRatingViewSet(viewsets.ModelViewSet):
             return CompetencyRating.objects.filter(employee__user=user)
         if emp_id:
             return CompetencyRating.objects.filter(employee_id=emp_id)
-        return CompetencyRating.objects.none()
+        return CompetencyRating.objects.all()
 
     def perform_create(self, serializer):
         user = self.request.user
@@ -69,3 +79,26 @@ class CompetencyRatingViewSet(viewsets.ModelViewSet):
             serializer.save(employee=user.employeeprofile, validation_status='PENDING')
         else:
             serializer.save(validation_status='PENDING')
+
+
+class CertificationViewSet(viewsets.ModelViewSet):
+    queryset = Certification.objects.all().order_by('-issue_date')
+    serializer_class = CertificationSerializer
+
+    def get_queryset(self):
+        user = self.request.user
+        emp_id = self.request.query_params.get('employee')
+        if user.is_authenticated and (user.is_staff or user.is_superuser):
+            return Certification.objects.filter(employee_id=emp_id) if emp_id else Certification.objects.all()
+        if user.is_authenticated:
+            return Certification.objects.filter(employee__user=user)
+        if emp_id:
+            return Certification.objects.filter(employee_id=emp_id)
+        return Certification.objects.all()
+
+    def perform_create(self, serializer):
+        user = self.request.user
+        if user.is_authenticated and hasattr(user, 'employeeprofile'):
+            serializer.save(employee=user.employeeprofile)
+        else:
+            serializer.save()
