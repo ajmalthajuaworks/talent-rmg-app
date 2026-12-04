@@ -1,5 +1,13 @@
 from django.contrib import admin
-from .models import EmployeeProfile, Skill, ProjectExperience, CompetencyRating, Certification
+
+from .models import (
+    Certification,
+    CompetencyRating,
+    EmployeeProfile,
+    ProjectExperience,
+    Skill,
+)
+
 
 @admin.register(EmployeeProfile)
 class EmployeeProfileAdmin(admin.ModelAdmin):

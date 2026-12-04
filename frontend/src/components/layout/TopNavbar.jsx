@@ -1,9 +1,6 @@
 export default function TopNavbar({
   currentTab,
-  department,
-  needsProjectUpdate,
   onNavigate,
-  onOpenRoadmap,
   onLogout
 }) {
   const getTabHeading = () => {

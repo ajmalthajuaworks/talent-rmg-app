@@ -24,7 +24,8 @@ export default function GapAnalysis({ competencies = [], projects = [], onAddOrU
 
   const analysisResults = useMemo(() => {
     let metCount = 0; let totalScoreEarned = 0; let totalScoreTarget = 0
-    const rows = selectedProfile.requirements.map((req) => {
+    const rows = []
+    for (const req of selectedProfile.requirements) {
       const targetVal = RATING_LEVELS[req.minRating] || 3
       totalScoreTarget += targetVal
       const current = currentSkillMap[req.skillCode] || currentSkillMap[req.skillName.toLowerCase()]
@@ -35,8 +36,8 @@ export default function GapAnalysis({ competencies = [], projects = [], onAddOrU
       if (!currentRating) { status = 'MISSING'; gapText = 'Not Rated on Profile' }
       else if (currentVal < targetVal) { const diff = targetVal - currentVal; status = 'GAP'; gapText = `Need +${diff} level${diff > 1 ? 's' : ''}` }
       else { metCount += 1 }
-      return { ...req, currentRating: currentRating || 'Not Rated', status, gapText, isMet: status === 'MET' }
-    })
+      rows.push({ ...req, currentRating: currentRating || 'Not Rated', status, gapText, isMet: status === 'MET' })
+    }
     const readinessPercentage = Math.round((totalScoreEarned / (totalScoreTarget || 1)) * 100)
     return { rows, metCount, totalCount: selectedProfile.requirements.length, readinessPercentage }
   }, [selectedProfile, currentSkillMap])

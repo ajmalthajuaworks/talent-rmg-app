@@ -1,12 +1,14 @@
 export default function ReadinessChecklist({ profile, projects = [], competencies = [], onNavigate }) {
-  // Deep Project Quality Check
-  const hasCompleteProject = projects.some(
-    (p) => Boolean(p.individual_responsibilities?.trim()) && Boolean(p.technology_stack?.trim())
-  )
+  // Check if ANY project has information gaps (ENG-O12)
+  const incompleteProjects = projects.filter((p) => {
+    const missingProblem = !p.business_problem || p.business_problem.trim() === ''
+    const missingResp = !p.individual_responsibilities || p.individual_responsibilities.trim() === ''
+    const missingOutcome = !p.measurable_achievements || p.measurable_achievements.trim() === ''
+    const missingTech = !p.technology_stack || p.technology_stack.trim() === ''
+    return missingProblem || missingResp || missingOutcome || missingTech
+  })
 
-  const hasMeasurableOutcome = projects.some(
-    (p) => Boolean(p.measurable_achievements?.trim())
-  )
+  const hasProjectGaps = incompleteProjects.length > 0
 
   const hasEvidenceLinked = competencies.some(
     (c) => (c.project_evidence && c.project_evidence.length > 0) || (c.supporting_projects && c.supporting_projects.length > 0)
@@ -17,24 +19,20 @@ export default function ReadinessChecklist({ profile, projects = [], competencie
       label: 'Standard Identification',
       sub: 'Employee ID, designation & department set',
       done: Boolean(profile?.designation && profile?.department),
-      tab: 'profile-setup'
+      tab: 'overview'
     },
     {
       label: 'Professional Summary & Bio',
       sub: 'Overview for staffing coordinators',
-      done: Boolean(profile?.summary?.trim()),
-      tab: 'profile-setup'
+      done: Boolean(profile?.summary && profile.summary.trim() !== ''),
+      tab: 'overview'
     },
     {
-      label: 'Project Engagements Logged',
-      sub: `${projects.length} recorded with responsibilities`,
-      done: projects.length > 0 && hasCompleteProject,
-      tab: 'projects'
-    },
-    {
-      label: 'Measurable Project Outcomes',
-      sub: 'Quantifiable metrics & latency benchmarks',
-      done: hasMeasurableOutcome,
+      label: 'Project Engagements Quality',
+      sub: hasProjectGaps 
+        ? `⚠️ ${incompleteProjects.length} project(s) have missing details / gaps`
+        : `${projects.length} project(s) fully documented`,
+      done: projects.length > 0 && !hasProjectGaps,
       tab: 'projects'
     },
     {

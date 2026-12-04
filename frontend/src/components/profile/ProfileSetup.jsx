@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import ManualEntryForm from './ManualEntryForm'
 import EmploymentHistoryCard from './EmploymentHistoryCard'
 
@@ -8,26 +8,12 @@ export default function ProfileSetup({ profile, onSaveProfile, onNavigate }) {
   const [employments, setEmployments] = useState([
     {
       id: 1,
-      company: 'Accenture Solutions Pvt. Ltd.',
-      role: 'Application Development Senior Analyst',
+      company: profile?.department || 'Accenture Solutions Pvt. Ltd.',
+      role: profile?.designation || 'Application Development Senior Analyst',
       startDate: '2019-07-15',
       endDate: ''
     }
   ])
-
-  useEffect(() => {
-    if (profile?.designation || profile?.department) {
-      setEmployments([
-        {
-          id: 1,
-          company: profile.department || 'Accenture Solutions Pvt. Ltd.',
-          role: profile.designation || 'Application Development Senior Analyst',
-          startDate: '2019-07-15',
-          endDate: ''
-        }
-      ])
-    }
-  }, [profile])
 
   const handleEmploymentChange = (index, field, value) => {
     setEmployments((prev) => {
@@ -122,7 +108,13 @@ export default function ProfileSetup({ profile, onSaveProfile, onNavigate }) {
         />
       )}
 
-      {subTab === 'manual' && <ManualEntryForm profile={profile} onSave={handleSaveManual} />}
+      {subTab === 'manual' && (
+        <ManualEntryForm
+          key={`${profile?.id || profile?.employee_id || 'manual'}-${profile?.user?.first_name || ''}-${profile?.summary || ''}`}
+          profile={profile}
+          onSave={handleSaveManual}
+        />
+      )}
     </div>
   )
 }

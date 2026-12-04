@@ -1,18 +1,14 @@
 // ExtractedPreview.jsx — Displays parsed projects and skills preview with cherry-pick selection
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 
 export default function ExtractedPreview({ extractionResult, imported, onImport }) {
-  const [decisions, setDecisions] = useState({})
-
-  useEffect(() => {
-    if (extractionResult?.extractedSkills) {
-      const initial = {}
-      extractionResult.extractedSkills.forEach((_, idx) => {
-        initial[idx] = true
-      })
-      setDecisions(initial)
-    }
-  }, [extractionResult])
+  const [decisions, setDecisions] = useState(() => {
+    const initial = {}
+    ;(extractionResult?.extractedSkills || []).forEach((_, idx) => {
+      initial[idx] = true
+    })
+    return initial
+  })
 
   if (!extractionResult) return null
 

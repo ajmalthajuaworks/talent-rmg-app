@@ -150,6 +150,7 @@ Summary: Experienced software engineer with deep proficiency in Python, Django, 
           )}
 
           <ExtractedPreview
+            key={extractionResult ? `${extractionResult.filename || 'res'}-${extractionResult.extractedSkills?.length || 0}` : 'empty'}
             extractionResult={extractionResult}
             imported={imported}
             onImport={handleImport}

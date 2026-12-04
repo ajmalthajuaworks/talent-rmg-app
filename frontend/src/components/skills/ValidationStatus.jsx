@@ -180,6 +180,7 @@ export default function ValidationStatus({ competencies, projects, onAddOrUpdate
       </div>
 
       <EvidenceActionModal
+        key={`${modalState.comp?.id || 'none'}-${modalState.mode}-${modalState.isOpen}`}
         isOpen={modalState.isOpen}
         onClose={() => setModalState({ isOpen: false, comp: null, mode: 'resubmit' })}
         comp={modalState.comp}

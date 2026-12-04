@@ -1,17 +1,11 @@
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 
 export default function EvidenceActionModal({ isOpen, onClose, comp, mode, projects, onSubmit }) {
-  const [rating, setRating] = useState('INTERMEDIATE')
+  const [rating, setRating] = useState(comp?.approved_rating || comp?.self_assessed_rating || 'INTERMEDIATE')
   const [notes, setNotes] = useState('')
-  const [selectedProjectIds, setSelectedProjectIds] = useState([])
-
-  useEffect(() => {
-    if (comp) {
-      setRating(comp.approved_rating || comp.self_assessed_rating || 'INTERMEDIATE')
-      setNotes('')
-      setSelectedProjectIds(comp.project_evidence?.map((p) => p.id || p) || [])
-    }
-  }, [comp])
+  const [selectedProjectIds, setSelectedProjectIds] = useState(
+    () => comp?.project_evidence?.map((p) => p.id || p) || []
+  )
 
   if (!isOpen || !comp) return null
 
@@ -34,6 +28,7 @@ export default function EvidenceActionModal({ isOpen, onClose, comp, mode, proje
       ...comp,
       skill_id: comp.skill_id || comp.skill?.id,
       self_assessed_rating: isResubmit ? rating : comp.self_assessed_rating,
+      approved_rating: null,
       validation_status: 'PENDING',
       manager_feedback: notes ? `Resubmitted: ${notes}` : 'Resubmitted with updated details.',
       project_evidence: evidenceObjs

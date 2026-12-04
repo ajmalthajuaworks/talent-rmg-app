@@ -1,23 +1,20 @@
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { DEFAULT_SKILL_TAXONOMY } from '../../data/initialData'
 
 export default function SkillMappingModal({ isOpen, onClose, project, onSaveMapping }) {
-  if (!isOpen || !project) return null
-
-  const projectTechs = (project.technology_stack || '')
-    .split(',')
-    .map((s) => s.trim().toLowerCase())
-    .filter(Boolean)
-
-  const [selectedSkillIds, setSelectedSkillIds] = useState([])
-
-  useEffect(() => {
-    // Automatically match skills from project tech stack
+  const [selectedSkillIds, setSelectedSkillIds] = useState(() => {
+    if (!project) return [1, 4, 10]
+    const projectTechs = (project.technology_stack || '')
+      .split(',')
+      .map((s) => s.trim().toLowerCase())
+      .filter(Boolean)
     const matched = DEFAULT_SKILL_TAXONOMY.filter((s) =>
       projectTechs.some((t) => s.name.toLowerCase().includes(t) || t.includes(s.name.toLowerCase()))
     ).map((s) => s.id)
-    setSelectedSkillIds(matched.length > 0 ? matched : [1, 4, 10])
-  }, [project])
+    return matched.length > 0 ? matched : [1, 4, 10]
+  })
+
+  if (!isOpen || !project) return null
 
   const toggleSkill = (id) => {
     setSelectedSkillIds((prev) =>

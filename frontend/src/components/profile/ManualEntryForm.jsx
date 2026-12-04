@@ -1,19 +1,15 @@
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 
 export default function ManualEntryForm({ profile, onSave }) {
   const [form, setForm] = useState({
-    first_name: '', last_name: '', email: '', phone: '', location: '', linkedin_url: '', summary: ''
+    first_name: profile?.user?.first_name || '',
+    last_name: profile?.user?.last_name || '',
+    email: profile?.user?.email || '',
+    phone: profile?.phone || '',
+    location: profile?.location || '',
+    linkedin_url: profile?.linkedin_url || '',
+    summary: profile?.summary || ''
   })
-
-  useEffect(() => {
-    if (profile) {
-      setForm({
-        first_name: profile.user?.first_name || '', last_name: profile.user?.last_name || '',
-        email: profile.user?.email || '', phone: profile.phone || '',
-        location: profile.location || '', linkedin_url: profile.linkedin_url || '', summary: profile.summary || ''
-      })
-    }
-  }, [profile])
 
   const handleSubmit = (e) => {
     e.preventDefault()

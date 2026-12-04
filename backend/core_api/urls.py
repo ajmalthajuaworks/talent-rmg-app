@@ -1,6 +1,7 @@
 from django.contrib import admin
-from django.urls import path, include
 from django.shortcuts import redirect
+from django.urls import include, path
+
 from talent import views as talent_views
 
 urlpatterns = [

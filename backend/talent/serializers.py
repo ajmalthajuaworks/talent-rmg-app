@@ -1,11 +1,13 @@
-from rest_framework import serializers
-from .models import EmployeeProfile, Skill, ProjectExperience, CompetencyRating
 from django.contrib.auth.models import User
+from rest_framework import serializers
+
+from .models import CompetencyRating, EmployeeProfile, ProjectExperience, Skill
+
 
 class UserSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
-        fields = ['id', 'username', 'first_name', 'last_name', 'email']
+        fields = ('id', 'username', 'first_name', 'last_name', 'email')
 
 class EmployeeProfileSerializer(serializers.ModelSerializer):
     user = UserSerializer(read_only=True)
@@ -24,6 +26,22 @@ class ProjectExperienceSerializer(serializers.ModelSerializer):
     class Meta:
         model = ProjectExperience
         fields = '__all__'
+        extra_kwargs = {
+            'employee': {'required': False},
+            'end_date': {'allow_null': True, 'required': False},
+            'individual_responsibilities': {'allow_blank': True, 'required': False},
+            'technology_stack': {'allow_blank': True, 'required': False},
+            'business_problem': {'allow_blank': True, 'allow_null': True, 'required': False},
+            'measurable_achievements': {'allow_blank': True, 'allow_null': True, 'required': False},
+        }
+
+    def to_internal_value(self, data):
+        data = data.copy() if hasattr(data, 'copy') else dict(data)
+        if data.get('end_date') == '':
+            data['end_date'] = None
+        if not data.get('start_date'):
+            data.pop('start_date', None)
+        return super().to_internal_value(data)
 
 class CompetencyRatingSerializer(serializers.ModelSerializer):
     skill = SkillSerializer(read_only=True)
@@ -45,7 +63,14 @@ class CompetencyRatingSerializer(serializers.ModelSerializer):
             full = obj.employee.user.get_full_name()
             return full if full.strip() else obj.employee.user.username
         return 'Unknown'
-from .models import EmployeeProfile, Skill, ProjectExperience, CompetencyRating, Certification
+from .models import (
+    Certification,
+    CompetencyRating,
+    EmployeeProfile,
+    ProjectExperience,
+    Skill,
+)
+
 
 class CertificationSerializer(serializers.ModelSerializer):
     employee_name = serializers.SerializerMethodField(read_only=True)

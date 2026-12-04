@@ -1,17 +1,20 @@
 import json
-from django.shortcuts import get_object_or_404, redirect
-from django.http import JsonResponse
+
 from django.contrib import messages
-from django.views.decorators.csrf import csrf_exempt
+from django.http import JsonResponse
+from django.shortcuts import get_object_or_404, redirect
 from django.utils import timezone
+from django.views.decorators.csrf import csrf_exempt
+
+from .auth_views import is_api_request
 from .models import EmployeeProfile
 from .serializers import EmployeeProfileSerializer
-from .auth_views import is_api_request
+
 
 def parse_feedback_data(request):
     if request.content_type == 'application/json':
         try: return json.loads(request.body)
-        except Exception: return {}
+        except (json.JSONDecodeError, TypeError, ValueError): return {}
     return request.POST
 
 @csrf_exempt

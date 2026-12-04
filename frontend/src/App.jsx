@@ -29,14 +29,12 @@ export default function App() {
   const notify = (msg) => { setFeedbackMsg(msg); setTimeout(() => setFeedbackMsg(''), 4500) }
 
   const handleAuthSuccess = (d) => {
-    setUser(d)
-    if (d.profile) setProfile(d.profile)
-    loadUserData(d)
-    notify(`Welcome, ${d.profile?.user?.first_name || d.username}!`)
+    setUser(d); if (d.profile) setProfile(d.profile)
+    loadUserData(d); notify(`Welcome, ${d.profile?.user?.first_name || d.username}!`)
   }
 
   const handleLogout = async () => {
-    try { await logoutApi() } catch {}
+    try { await logoutApi() } catch (err) { console.warn(err) }
     setUser(null); setProfile({ employee_id: '', designation: '', department: '', user: { first_name: '', last_name: '', username: '', email: '' } })
     setProjects([]); setCompetencies([]); setCertifications([]); localStorage.clear(); sessionStorage.clear()
   }
@@ -73,12 +71,17 @@ export default function App() {
     notify(`Project "${p.project_name}" added.`)
   }
   const handleUpdateProject = async (id, fields) => {
-    try { const u = await updateProjectApi(id, fields); setProjects(projects.map((p) => (p.id === id ? { ...p, ...u } : p))) }
-    catch { setProjects(projects.map((p) => (p.id === id ? { ...p, ...fields } : p))) }
-    notify('Project details updated.')
+    try {
+      const updated = await updateProjectApi(id, fields)
+      setProjects(projects.map((p) => (p.id === id ? { ...p, ...updated } : p)))
+      notify('Project details updated and saved to database.')
+    } catch (err) {
+      console.error('Failed to save project edit:', err)
+      notify('Failed to save project to server. Check backend.')
+    }
   }
   const handleDeleteProject = async (id) => {
-    try { await deleteProjectApi(id, profile?.id || user?.profile?.id) } catch {}
+    try { await deleteProjectApi(id, profile?.id || user?.profile?.id) } catch (err) { console.warn(err) }
     setProjects(projects.filter((p) => p.id !== id)); notify('Project removed.')
   }
 
@@ -123,12 +126,12 @@ export default function App() {
           skill_code: item.skill_code || item.skill?.skill_code, skill_name: item.skill_name || item.skill?.name,
           dimension: item.dimension || item.skill?.dimension, self_assessed_rating: item.self_assessed_rating, validation_status: 'PENDING'
         })
-      } catch {}
+      } catch (err) { console.warn(err) }
     }
   }
 
   const handleDeleteRating = async (id) => {
-    try { await deleteCompetencyRatingApi(id) } catch {}
+    try { await deleteCompetencyRatingApi(id) } catch (err) { console.warn(err) }
     setCompetencies(competencies.filter((c) => c.id !== id))
     notify('Rating removed.')
   }
@@ -139,8 +142,8 @@ export default function App() {
     const newComps = mapExtractedCompetencies(extracted.extractedSkills, newProjs)
     setProjects([...newProjs, ...projects]); setCompetencies([...newComps, ...competencies]); setCurrentTab('projects')
     notify(`Imported ${newProjs.length} projects and ${newComps.length} skills!`)
-    for (const p of newProjs) { try { await addProjectApi(p) } catch {} }
-    for (const c of newComps) { try { await submitCompetencyRatingApi({ employee: empId, skill: c.skill_id, self_assessed_rating: c.self_assessed_rating, validation_status: 'PENDING' }) } catch {} }
+    for (const p of newProjs) { try { await addProjectApi(p) } catch (err) { console.warn(err) } }
+    for (const c of newComps) { try { await submitCompetencyRatingApi({ employee: empId, skill: c.skill_id, self_assessed_rating: c.self_assessed_rating, validation_status: 'PENDING' }) } catch (err) { console.warn(err) } }
   }
 
   const handleAddCertification = async (data) => {
@@ -150,34 +153,31 @@ export default function App() {
     notify(`Certification "${data.name}" added.`)
   }
   const handleDeleteCertification = async (id) => {
-    try { await deleteCertificationApi(id) } catch {}
+    try { await deleteCertificationApi(id) } catch (err) { console.warn(err) }
     setCertifications(certifications.filter((c) => c.id !== id)); notify('Certification removed.')
   }
 
-  
-
   if (!user) return <Auth onAuthSuccess={handleAuthSuccess} />
-  const actionRequiredCount = competencies.filter(c => c.validation_status === 'REJECTED' || c.validation_status === 'REVISED').length
   const pendingCount = competencies.filter(c => (c.validation_status || 'DRAFT').toUpperCase() === 'PENDING' || (c.validation_status || '').toUpperCase() === 'DRAFT').length
 
   return (
     <div className="app-container">
       <Sidebar
         currentTab={currentTab} setCurrentTab={setCurrentTab} profile={profile} user={user}
-        projectsCount={projects.length} competenciesCount={competencies.length} actionRequiredCount={actionRequiredCount} pendingCount={pendingCount} onOpenRoadmap={() => setRoadmapOpen(true)} onLogout={handleLogout}
+        pendingCount={pendingCount} onOpenRoadmap={() => setRoadmapOpen(true)} onLogout={handleLogout}
       />
       <main className="main-content">
-        <TopNavbar currentTab={currentTab} department={profile.department} needsProjectUpdate={profile?.needs_project_update} onNavigate={setCurrentTab} onOpenRoadmap={() => setRoadmapOpen(true)} onLogout={handleLogout} />
+        <TopNavbar currentTab={currentTab} onNavigate={setCurrentTab} onLogout={handleLogout} />
         <div className="scroll-body">
           {feedbackMsg && <div className="alert alert-success"><span>✅</span><span>{feedbackMsg}</span></div>}
           {currentTab === 'validation-status' && <ValidationStatus competencies={competencies} projects={projects} onAddOrUpdateRating={handleAddOrUpdateRating} onNavigate={setCurrentTab} />}
-          {currentTab === 'overview' && <ProfileOverview profile={profile} projects={projects} competencies={competencies} onSaveProfile={handleSaveProfile} onNavigate={setCurrentTab} onCompleteReminder={handleCompleteReminder} />}
-          {currentTab === 'profile-setup' && <ProfileSetup profile={profile} onSaveProfile={handleSaveProfile} onNavigate={setCurrentTab} />}
+          {currentTab === 'overview' && <ProfileOverview key={`${profile?.id || ''}-${profile?.designation || ''}-${profile?.department || ''}-${profile?.summary || ''}`} profile={profile} projects={projects} competencies={competencies} onSaveProfile={handleSaveProfile} onNavigate={setCurrentTab} onCompleteReminder={handleCompleteReminder} />}
+          {currentTab === 'profile-setup' && <ProfileSetup key={`${profile?.id || ''}-${profile?.designation || ''}-${profile?.department || ''}`} profile={profile} onSaveProfile={handleSaveProfile} onNavigate={setCurrentTab} />}
           {currentTab === 'resume-upload' && <ResumeUpload onImportExtractedData={handleImportExtractedData} />}
           {currentTab === 'projects' && <ProjectsManager projects={projects} onAddProject={handleAddProject} onUpdateProject={handleUpdateProject} onDeleteProject={handleDeleteProject} />}
           {(currentTab === 'skills' || currentTab.startsWith('skills-')) && (
             <SkillsManager
-              competencies={competencies} projects={projects}
+              key={currentTab} competencies={competencies} projects={projects}
               initialDimension={currentTab === 'skills-domain' ? 'DOMAIN' : currentTab === 'skills-functional' ? 'FUNCTIONAL' : 'TECHNICAL'}
               onAddOrUpdateRating={handleAddOrUpdateRating} onBulkAddRatings={handleBulkAddRatings} onDeleteRating={handleDeleteRating}
             />

@@ -1,31 +1,27 @@
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { DEFAULT_SKILL_TAXONOMY } from '../../api'
 
 export default function ProjectFormModal({ isOpen, onClose, onSubmit, editingProject }) {
-  const initialForm = {
-    project_name: '', customer_or_employer: '', industry: 'Healthcare',
-    start_date: '', end_date: '', business_problem: '',
-    technology_stack: '', individual_responsibilities: '', measurable_achievements: '',
-  }
-
-  const [formData, setFormData] = useState(initialForm)
+  const [formData, setFormData] = useState(() => (
+    editingProject
+      ? {
+          project_name: editingProject.project_name || '',
+          customer_or_employer: editingProject.customer_or_employer || '',
+          industry: editingProject.industry || 'Healthcare',
+          start_date: editingProject.start_date || '',
+          end_date: editingProject.end_date || '',
+          business_problem: editingProject.business_problem || '',
+          technology_stack: editingProject.technology_stack || '',
+          individual_responsibilities: editingProject.individual_responsibilities || '',
+          measurable_achievements: editingProject.measurable_achievements || '',
+        }
+      : {
+          project_name: '', customer_or_employer: '', industry: 'Healthcare',
+          start_date: '', end_date: '', business_problem: '',
+          technology_stack: '', individual_responsibilities: '', measurable_achievements: '',
+        }
+  ))
   const [tagFilter, setTagFilter] = useState('TECHNICAL')
-
-  useEffect(() => {
-    if (editingProject) {
-      setFormData({
-        project_name: editingProject.project_name || '',
-        customer_or_employer: editingProject.customer_or_employer || '',
-        industry: editingProject.industry || 'Healthcare',
-        start_date: editingProject.start_date || '',
-        end_date: editingProject.end_date || '',
-        business_problem: editingProject.business_problem || '',
-        technology_stack: editingProject.technology_stack || '',
-        individual_responsibilities: editingProject.individual_responsibilities || '',
-        measurable_achievements: editingProject.measurable_achievements || '',
-      })
-    } else { setFormData(initialForm) }
-  }, [editingProject, isOpen])
 
   if (!isOpen) return null
 

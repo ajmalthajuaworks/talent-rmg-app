@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import ReadinessChecklist from './ReadinessChecklist'
 
 export default function ProfileOverview({
@@ -10,10 +10,6 @@ export default function ProfileOverview({
   onCompleteReminder
 }) {
   const [formData, setFormData] = useState(profile)
-
-  useEffect(() => {
-    setFormData(profile)
-  }, [profile])
 
   const approvedCount = competencies.filter((c) => c.validation_status === 'APPROVED').length
   const pendingCount = competencies.filter((c) => c.validation_status === 'PENDING').length

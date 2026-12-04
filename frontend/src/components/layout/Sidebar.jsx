@@ -3,9 +3,6 @@ export default function Sidebar({
   setCurrentTab,
   profile,
   user,
-  projectsCount,
-  competenciesCount,
-  actionRequiredCount = 2,
   pendingCount = 0,
   onOpenRoadmap,
   onLogout

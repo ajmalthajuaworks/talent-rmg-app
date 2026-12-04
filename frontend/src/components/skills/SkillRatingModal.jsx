@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 
 export default function SkillRatingModal({
   isOpen,
@@ -9,21 +9,13 @@ export default function SkillRatingModal({
   availableTaxonomy,
   projects
 }) {
-  const [formSkillId, setFormSkillId] = useState('')
-  const [formRating, setFormRating] = useState('INTERMEDIATE')
-  const [formEvidence, setFormEvidence] = useState([])
-
-  useEffect(() => {
-    if (editingCompetency) {
-      setFormSkillId(editingCompetency.skill?.id || editingCompetency.skill_id)
-      setFormRating(editingCompetency.self_assessed_rating || 'INTERMEDIATE')
-      setFormEvidence(editingCompetency.project_evidence?.map((p) => (typeof p === 'object' ? p.id : p)) || [])
-    } else {
-      setFormSkillId(availableTaxonomy[0]?.id || '')
-      setFormRating('INTERMEDIATE')
-      setFormEvidence([])
-    }
-  }, [editingCompetency, availableTaxonomy, isOpen])
+  const [formSkillId, setFormSkillId] = useState(
+    editingCompetency ? (editingCompetency.skill?.id || editingCompetency.skill_id) : (availableTaxonomy[0]?.id || '')
+  )
+  const [formRating, setFormRating] = useState(editingCompetency?.self_assessed_rating || 'INTERMEDIATE')
+  const [formEvidence, setFormEvidence] = useState(
+    () => editingCompetency?.project_evidence?.map((p) => (typeof p === 'object' ? p.id : p)) || []
+  )
 
   if (!isOpen) return null
 

@@ -1,4 +1,5 @@
 from django.db import models
+
 from talent.models import EmployeeProfile, Skill
 
 # --- CHOICES DEFINED IN THE PROJECT SPECIFICATION ---

@@ -68,6 +68,7 @@ export default function Auth({ onAuthSuccess }) {
         }
       })
     } catch (err) {
+      console.warn(err)
       onAuthSuccess({
         username: formData.username,
         profile: {

@@ -102,6 +102,7 @@ export default function ProjectsManager({ projects, onAddProject, onUpdateProjec
       </div>
 
       <ProjectFormModal
+        key={`${editingProject?.id || 'new'}-${modalOpen}`}
         isOpen={modalOpen}
         onClose={() => setModalOpen(false)}
         onSubmit={handleSubmit}
@@ -109,6 +110,7 @@ export default function ProjectsManager({ projects, onAddProject, onUpdateProjec
       />
 
       <SkillMappingModal
+        key={mappingProject?.id || 'closed'}
         isOpen={Boolean(mappingProject)}
         project={mappingProject}
         onClose={() => setMappingProject(null)}

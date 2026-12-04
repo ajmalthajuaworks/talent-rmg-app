@@ -1,5 +1,5 @@
-from django.db import models
 from django.contrib.auth.models import User
+from django.db import models
 
 # --- CHOICES DEFINED IN THE PROJECT SPECIFICATION ---
 
@@ -98,8 +98,8 @@ class ProjectExperience(models.Model):
     end_date = models.DateField(null=True, blank=True) # Blank if current project
     
     business_problem = models.TextField(blank=True, null=True)
-    technology_stack = models.TextField(help_text="Comma separated list of technologies used")
-    individual_responsibilities = models.TextField()
+    technology_stack = models.TextField(help_text="Comma separated list of technologies used", blank=True, default='')
+    individual_responsibilities = models.TextField(blank=True, default='')
     measurable_achievements = models.TextField(blank=True, null=True)
     validation_status = models.CharField(max_length=20, choices=VALIDATION_STATUS_CHOICES, default='PENDING')
 
