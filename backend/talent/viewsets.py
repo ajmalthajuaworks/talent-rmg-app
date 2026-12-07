@@ -1,5 +1,6 @@
 # viewsets.py — Django REST Framework ViewSets with strict user data isolation
 from rest_framework import viewsets
+from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 
 from .models import (
     Certification,
@@ -84,6 +85,7 @@ class CompetencyRatingViewSet(viewsets.ModelViewSet):
 class CertificationViewSet(viewsets.ModelViewSet):
     queryset = Certification.objects.all().order_by('-issue_date')
     serializer_class = CertificationSerializer
+    parser_classes = (MultiPartParser, FormParser, JSONParser)
 
     def get_queryset(self):
         user = self.request.user

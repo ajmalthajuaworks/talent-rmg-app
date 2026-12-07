@@ -10,6 +10,7 @@ from .views import (
     SkillViewSet,
     admin_login_page,
     admin_logout_view,
+    cert_parse_view,
     competency_validate,
     dashboard_view,
     employee_complete_reminder,
@@ -56,5 +57,6 @@ urlpatterns = [
     path('signup/', signup_page, name='talent_signup'),
     path('logout/', logout_view, name='talent_logout'),
     path('me/', me_view, name='talent_me'),
+    path('certifications/parse/', cert_parse_view, name='cert_parse'),
     path('', include(router.urls)),
 ]

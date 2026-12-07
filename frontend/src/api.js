@@ -139,7 +139,23 @@ export async function getCertificationsApi(employeeId) {
   return request(`/certifications/${query}`)
 }
 
+export async function parseCertificateApi(file) {
+  const fd = new FormData()
+  fd.append('certificate', file)
+  return request('/certifications/parse/', { method: 'POST', body: fd })
+}
+
 export async function addCertificationApi(certData) {
+  if (certData.certificate_file instanceof File) {
+    const fd = new FormData()
+    Object.entries(certData).forEach(([k, v]) => {
+      if (k === 'certificate_file' || v === null || v === undefined) return
+      if (k === 'expiration_date' && !v) return
+      fd.append(k, typeof v === 'boolean' ? String(v) : v)
+    })
+    fd.append('certificate_file', certData.certificate_file)
+    return request('/certifications/', { method: 'POST', body: fd })
+  }
   return request('/certifications/', {
     method: 'POST',
     body: JSON.stringify(certData),

@@ -150,6 +150,7 @@ class Certification(models.Model):
     issue_date = models.DateField()
     expiration_date = models.DateField(null=True, blank=True) # Blank if does not expire
     does_not_expire = models.BooleanField(default=False)
+    certificate_file = models.FileField(upload_to='certificates/', blank=True, null=True)
     verification_status = models.CharField(max_length=20, choices=CERTIFICATION_STATUS_CHOICES, default='ACTIVE')
     created_at = models.DateTimeField(auto_now_add=True)
 

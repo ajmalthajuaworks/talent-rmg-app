@@ -83,15 +83,25 @@ export default function CertificationsManager({ certifications = [], onAddCertif
                     </div>
                   </div>
 
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '16px', paddingTop: '12px', borderTop: '1px solid #f1f5f9' }}>
-                    {c.credential_url ? (
-                      <a
-                        href={c.credential_url} target="_blank" rel="noreferrer"
-                        style={{ fontSize: '12px', color: '#2563eb', fontWeight: '600', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
-                      >
-                        🔗 Verify Credential ↗
-                      </a>
-                    ) : <span />}
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '16px', paddingTop: '12px', borderTop: '1px solid #f1f5f9', gap: '8px' }}>
+                    <div style={{ display: 'flex', gap: '12px', alignItems: 'center', flexWrap: 'wrap' }}>
+                      {c.certificate_file && (
+                        <a
+                          href={c.certificate_file} target="_blank" rel="noreferrer"
+                          style={{ fontSize: '12px', color: '#059669', fontWeight: '600', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+                        >
+                          📄 View Certificate ↗
+                        </a>
+                      )}
+                      {c.credential_url && (
+                        <a
+                          href={c.credential_url} target="_blank" rel="noreferrer"
+                          style={{ fontSize: '12px', color: '#2563eb', fontWeight: '600', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+                        >
+                          🔗 Verify Credential ↗
+                        </a>
+                      )}
+                    </div>
 
                     <button
                       type="button"
@@ -124,6 +134,7 @@ export default function CertificationsManager({ certifications = [], onAddCertif
       </div>
 
       <CertificationModal
+        key={modalOpen ? 'cert-open' : 'cert-closed'}
         isOpen={modalOpen}
         onClose={() => setModalOpen(false)}
         onSubmit={onAddCertification}

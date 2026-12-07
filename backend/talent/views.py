@@ -1,6 +1,7 @@
 # views.py — Re-exports modular controllers to maintain clean line-count and backwards compatibility
 from .admin_auth_views import admin_login_page, admin_logout_view
 from .auth_views import login_page, logout_view, me_view, signup_page
+from .cert_parser import cert_parse_view
 from .feedback_views import (
     employee_complete_reminder,
     send_employee_feedback,
@@ -34,6 +35,7 @@ __all__ = [
     'SkillViewSet',
     'admin_login_page',
     'admin_logout_view',
+    'cert_parse_view',
     'competency_validate',
     'dashboard_view',
     'employee_complete_reminder',

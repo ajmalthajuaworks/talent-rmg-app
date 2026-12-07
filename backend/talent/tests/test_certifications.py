@@ -1,7 +1,10 @@
 import json
+import shutil
+import tempfile
 
 from django.contrib.auth.models import User
-from django.test import Client, TestCase
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import Client, TestCase, override_settings
 
 from talent.models import Certification, EmployeeProfile
 
@@ -114,3 +117,40 @@ class CertificationTests(TestCase):
         response = self.client.delete(f'/api/talent/certifications/{self.cert1.id}/')
         self.assertIn(response.status_code, [200, 204])
         self.assertFalse(Certification.objects.filter(id=self.cert1.id).exists())
+
+    def test_api_create_certification_with_file_upload(self):
+        temp_media = tempfile.mkdtemp()
+        try:
+            with override_settings(MEDIA_ROOT=temp_media):
+                self.client.force_login(self.user)
+                cert_pdf = SimpleUploadedFile('aws_cert.pdf', b'%PDF-1.4 AWS Certified Developer', content_type='application/pdf')
+                res = self.client.post('/api/talent/certifications/', {
+                    'employee': self.profile.id,
+                    'name': 'AWS Certified Developer - Associate',
+                    'issuing_organization': 'Amazon Web Services',
+                    'credential_id': 'AWS-DEV-5521',
+                    'issue_date': '2024-06-01',
+                    'does_not_expire': 'false',
+                    'verification_status': 'ACTIVE',
+                    'certificate_file': cert_pdf,
+                })
+                self.assertEqual(res.status_code, 201)
+                data = res.json()
+                self.assertIn('certificates/aws_cert', data.get('certificate_file', ''))
+                created = Certification.objects.get(id=data['id'])
+                self.assertTrue(bool(created.certificate_file))
+        finally:
+            shutil.rmtree(temp_media, ignore_errors=True)
+
+    @override_settings(GEMINI_API_KEY='')
+    def test_api_parse_certificate_endpoint_and_validation(self):
+        self.client.force_login(self.user)
+        sample = SimpleUploadedFile('AWS_Solutions_Architect.pdf', b'%PDF-1.4 sample cert bytes', content_type='application/pdf')
+        res = self.client.post('/api/talent/certifications/parse/', {'certificate': sample})
+        self.assertEqual(res.status_code, 200)
+        parsed = res.json()
+        self.assertEqual(parsed.get('status'), 'success')
+        self.assertIn('name', parsed.get('data', {}))
+
+        bad_res = self.client.post('/api/talent/certifications/parse/', {})
+        self.assertEqual(bad_res.status_code, 400)

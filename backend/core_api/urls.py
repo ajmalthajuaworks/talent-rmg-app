@@ -1,3 +1,5 @@
+from django.conf import settings
+from django.conf.urls.static import static
 from django.contrib import admin
 from django.shortcuts import redirect
 from django.urls import include, path
@@ -23,9 +25,13 @@ urlpatterns = [
     path('skills/add/', talent_views.skill_add, name='skill_add'),
     path('skills/<int:pk>/delete/', talent_views.skill_delete, name='skill_delete'),
     path('competencies/<int:pk>/validate/', talent_views.competency_validate, name='competency_validate'),
+    path('certifications/parse/', talent_views.cert_parse_view, name='cert_parse_root'),
     path('login/', talent_views.login_page, name='login'),
     path('signup/', talent_views.signup_page, name='signup'),
     path('logout/', talent_views.logout_view, name='logout'),
     path('api/talent/', include('talent.urls')),
     path('api/rmg/', include('rmg.urls')),
 ]
+
+if settings.DEBUG:
+    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
