@@ -1,9 +1,10 @@
-import json
-from django.test import TestCase, Client
-from django.urls import reverse
 from django.contrib.auth.models import User
-from talent.models import EmployeeProfile, Skill, CompetencyRating
+from django.test import Client, TestCase
+from django.urls import reverse
+
+from talent.models import CompetencyRating, EmployeeProfile, Skill
 from talent.taxonomy_skill_data import ensure_skills_seeded
+
 
 class AdminFeedbackAndReviewTests(TestCase):
     def setUp(self):

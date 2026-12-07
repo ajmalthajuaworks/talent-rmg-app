@@ -1,5 +1,7 @@
 from django.contrib import admin
+
 from .models import InternalProject, ProjectDemand, ResourceAllocation
+
 
 @admin.register(InternalProject)
 class InternalProjectAdmin(admin.ModelAdmin):

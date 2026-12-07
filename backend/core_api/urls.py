@@ -1,6 +1,9 @@
+from django.conf import settings
+from django.conf.urls.static import static
 from django.contrib import admin
-from django.urls import path, include
 from django.shortcuts import redirect
+from django.urls import include, path
+
 from talent import views as talent_views
 
 urlpatterns = [
@@ -22,9 +25,19 @@ urlpatterns = [
     path('skills/add/', talent_views.skill_add, name='skill_add'),
     path('skills/<int:pk>/delete/', talent_views.skill_delete, name='skill_delete'),
     path('competencies/<int:pk>/validate/', talent_views.competency_validate, name='competency_validate'),
+    path('certifications/parse/', talent_views.cert_parse_view, name='cert_parse_root'),
+    path('resume/customer/', talent_views.customer_resume_view, name='customer_resume_root'),
+    path('employees/<int:employee_id>/customer-resume/', talent_views.customer_resume_view, name='customer_resume_by_id_root'),
+    path('profile/health/', talent_views.profile_health_view, name='profile_health_root'),
+    path('employees/<int:employee_id>/health/', talent_views.profile_health_view, name='profile_health_by_id_root'),
+    path('resume/export-pdf/', talent_views.export_resume_pdf_view, name='export_resume_pdf_root'),
+    path('employees/<int:employee_id>/export-pdf/', talent_views.export_resume_pdf_view, name='export_resume_pdf_by_id_root'),
     path('login/', talent_views.login_page, name='login'),
     path('signup/', talent_views.signup_page, name='signup'),
     path('logout/', talent_views.logout_view, name='logout'),
     path('api/talent/', include('talent.urls')),
     path('api/rmg/', include('rmg.urls')),
 ]
+
+if settings.DEBUG:
+    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

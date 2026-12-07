@@ -1,17 +1,9 @@
+import { useState } from 'react'
+import { downloadResumePdfApi } from '../../api'
+
 function SkillPill({ name, bg, color }) {
   return (
-    <span
-      style={{
-        display: 'inline-block',
-        background: bg,
-        color: color,
-        padding: '4px 10px',
-        borderRadius: '6px',
-        fontSize: '12.5px',
-        fontWeight: '600',
-        margin: '3px 4px 3px 0'
-      }}
-    >
+    <span style={{ display: 'inline-block', background: bg, color, padding: '3px 9px', borderRadius: '6px', fontSize: '12px', fontWeight: '600', margin: '2px 4px 2px 0' }}>
       {name}
     </span>
   )
@@ -19,163 +11,165 @@ function SkillPill({ name, bg, color }) {
 
 function SectionTitle({ title }) {
   return (
-    <h3
-      style={{
-        fontSize: '12px',
-        textTransform: 'uppercase',
-        letterSpacing: '0.08em',
-        fontWeight: '700',
-        color: '#2563eb',
-        borderBottom: '1px solid #e2e8f0',
-        paddingBottom: '4px',
-        marginBottom: '10px'
-      }}
-    >
+    <h3 style={{ fontSize: '11.5px', textTransform: 'uppercase', letterSpacing: '0.08em', fontWeight: '700', color: '#2563eb', borderBottom: '1px solid #e2e8f0', paddingBottom: '4px', marginBottom: '8px' }}>
       {title}
     </h3>
   )
 }
 
-export default function ResumePreview({ profile, projects, competencies }) {
-  const techSkills = competencies.filter(
-    (c) => (c.skill?.dimension || c.dimension) === 'TECHNICAL'
-  )
-  const domainSkills = competencies.filter(
-    (c) => (c.skill?.dimension || c.dimension) === 'DOMAIN'
-  )
-  const functionalSkills = competencies.filter(
-    (c) => (c.skill?.dimension || c.dimension) === 'FUNCTIONAL'
-  )
+export default function ResumePreview({ profile = {}, projects = [], competencies = [], certifications = [] }) {
+  const [viewMode, setViewMode] = useState('detailed')
+  const [downloading, setDownloading] = useState(false)
+  const isOnePage = viewMode === 'onepage'
 
-  const fullName = `${profile.user?.first_name || ''} ${profile.user?.last_name || ''}`.trim() || profile.user?.username || 'Ajmal Thaju'
+  const validComps = competencies.filter((c) => (c.validation_status || '').toUpperCase() !== 'REJECTED')
+  const techSkills = validComps.filter((c) => (c.skill?.dimension || c.dimension) === 'TECHNICAL')
+  const domainSkills = validComps.filter((c) => (c.skill?.dimension || c.dimension) === 'DOMAIN')
+  const functionalSkills = validComps.filter((c) => (c.skill?.dimension || c.dimension) === 'FUNCTIONAL')
+
+  const shownTech = isOnePage ? techSkills.slice(0, 8) : techSkills
+  const shownProjects = isOnePage ? projects.slice(0, 3) : projects
+  const shownCerts = isOnePage ? certifications.slice(0, 3) : certifications
+  const fullName = `${profile?.user?.first_name || ''} ${profile?.user?.last_name || ''}`.trim() || profile?.user?.username || 'Engineer Profile'
+
+  const handleDownloadPdf = async () => {
+    setDownloading(true)
+    try {
+      await downloadResumePdfApi(profile?.id, viewMode)
+    } catch (err) {
+      console.warn('PDF export failed:', err)
+    } finally {
+      setDownloading(false)
+    }
+  }
 
   return (
     <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
+      <div className="no-print" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px', marginBottom: '18px' }}>
         <div>
-          <h2 style={{ fontSize: '18px', fontWeight: '700', color: '#0f172a' }}>
-            Customer-Ready Resume Generator
-          </h2>
+          <h2 style={{ fontSize: '18px', fontWeight: '700', color: '#0f172a', margin: 0 }}>Customer-Ready Resume Generator</h2>
           <p style={{ fontSize: '12.5px', color: '#64748b', marginTop: '2px' }}>
-            Internal codes, manager validation notes, and numerical rating levels are filtered out per company compliance (SYS-08).
+            Internal codes, manager validation notes, and rating levels are excluded per compliance (SYS-08).
           </p>
         </div>
-        <button onClick={() => window.print()} className="btn btn-primary no-print">
-          🖨️ Print / Save as PDF
-        </button>
+        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+          <button type="button" onClick={() => setViewMode('detailed')} className={`btn btn-sm ${!isOnePage ? 'btn-primary' : 'btn-secondary'}`}>
+            📄 Detailed Customer Resume
+          </button>
+          <button type="button" onClick={() => setViewMode('onepage')} className={`btn btn-sm ${isOnePage ? 'btn-primary' : 'btn-secondary'}`}>
+            ⚡ 1-Page Executive Summary
+          </button>
+          <button type="button" onClick={handleDownloadPdf} disabled={downloading} className="btn btn-primary btn-sm">
+            {downloading ? 'Generating PDF...' : '⬇️ Download PDF'}
+          </button>
+          <button type="button" onClick={() => window.print()} className="btn btn-secondary btn-sm">
+            🖨️ Print View
+          </button>
+        </div>
       </div>
 
-      <div style={{
-        background: '#ffffff',
-        border: '1px solid #e2e8f0',
-        borderRadius: '12px',
-        padding: '40px 48px',
-        maxWidth: '850px',
-        margin: '0 auto',
-        boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.05)',
-        lineHeight: '1.6'
-      }}>
-        {/* Header */}
-        <div style={{
-          borderBottom: '2.5px solid #2563eb',
-          paddingBottom: '20px',
-          marginBottom: '24px',
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'flex-end'
-        }}>
+      <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '12px', padding: isOnePage ? '24px 32px' : '38px 46px', maxWidth: '850px', margin: '0 auto', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.05)', lineHeight: isOnePage ? '1.45' : '1.6' }}>
+        <div style={{ borderBottom: '2.5px solid #2563eb', paddingBottom: isOnePage ? '12px' : '18px', marginBottom: isOnePage ? '14px' : '22px', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: '12px', flexWrap: 'wrap' }}>
           <div>
-            <h1 style={{ fontSize: '28px', fontWeight: '800', color: '#0f172a', letterSpacing: '-0.02em' }}>
-              {fullName?.toUpperCase()}
+            <h1 style={{ fontSize: isOnePage ? '22px' : '27px', fontWeight: '800', color: '#0f172a', letterSpacing: '-0.02em', margin: 0 }}>
+              {fullName.toUpperCase()}
             </h1>
-            <div style={{ fontSize: '15px', color: '#2563eb', fontWeight: '600', marginTop: '4px' }}>
-              {profile.designation} · {profile.department}
-            </div>
-          </div>
-          <div style={{ textAlign: 'right', fontSize: '12.5px', color: '#64748b' }}>
-            <div>ID: {profile.employee_id}</div>
-            <div>{profile.user?.email || 'contact@company.com'}</div>
-          </div>
-        </div>
-
-        {/* Technical Capabilities */}
-        <div style={{ marginBottom: '24px' }}>
-          <SectionTitle title="Core Technical Skills" />
-          <div>
-            {techSkills.length > 0 ? (
-              techSkills.map((c, i) => (
-                <SkillPill key={i} name={c.skill?.name || c.skill_name} bg="#eff6ff" color="#1d4ed8" />
-              ))
-            ) : (
-              <span style={{ fontSize: '13px', color: '#94a3b8' }}>None recorded yet</span>
+            {(profile?.designation || profile?.department) && (
+              <div style={{ fontSize: '14.5px', color: '#2563eb', fontWeight: '600', marginTop: '3px' }}>
+                {[profile.designation, profile.department].filter(Boolean).join(' · ')}
+              </div>
             )}
           </div>
+          <div style={{ textAlign: 'right', fontSize: '12px', color: '#64748b' }}>
+            {profile?.user?.email && <div>{profile.user.email}</div>}
+            {profile?.location && <div>{profile.location}</div>}
+            {profile?.linkedin_url && <div>{profile.linkedin_url}</div>}
+          </div>
         </div>
 
-        {/* Domain Expertise */}
+        {profile?.summary && (
+          <div style={{ marginBottom: isOnePage ? '14px' : '20px' }}>
+            <SectionTitle title="Professional Summary" />
+            <p style={{ fontSize: '13px', color: '#334155', margin: 0 }}>
+              {isOnePage && profile.summary.length > 260 ? `${profile.summary.slice(0, 257)}...` : profile.summary}
+            </p>
+          </div>
+        )}
+
+        <div style={{ marginBottom: isOnePage ? '14px' : '20px' }}>
+          <SectionTitle title={isOnePage ? 'Core Technical Skills (Top 8)' : 'Core Technical Skills'} />
+          <div>
+            {shownTech.length > 0 ? shownTech.map((c, i) => (
+              <SkillPill key={i} name={c.skill?.name || c.skill_name} bg="#eff6ff" color="#1d4ed8" />
+            )) : <span style={{ fontSize: '13px', color: '#94a3b8' }}>None recorded yet</span>}
+          </div>
+        </div>
+
         {domainSkills.length > 0 && (
-          <div style={{ marginBottom: '24px' }}>
+          <div style={{ marginBottom: isOnePage ? '14px' : '20px' }}>
             <SectionTitle title="Industry Domain Knowledge" />
-            <div>
-              {domainSkills.map((c, i) => (
-                <SkillPill key={i} name={c.skill?.name || c.skill_name} bg="#faf5ff" color="#9333ea" />
-              ))}
-            </div>
+            <div>{domainSkills.map((c, i) => <SkillPill key={i} name={c.skill?.name || c.skill_name} bg="#faf5ff" color="#9333ea" />)}</div>
           </div>
         )}
 
-        {/* Functional Roles */}
         {functionalSkills.length > 0 && (
-          <div style={{ marginBottom: '24px' }}>
+          <div style={{ marginBottom: isOnePage ? '14px' : '20px' }}>
             <SectionTitle title="Demonstrated Functional Responsibilities" />
-            <div>
-              {functionalSkills.map((c, i) => (
-                <SkillPill key={i} name={c.skill?.name || c.skill_name} bg="#fff7ed" color="#ea580c" />
-              ))}
-            </div>
+            <div>{functionalSkills.map((c, i) => <SkillPill key={i} name={c.skill?.name || c.skill_name} bg="#fff7ed" color="#ea580c" />)}</div>
           </div>
         )}
 
-        {/* Projects Timeline */}
-        <div>
-          <SectionTitle title="Professional Project Engagements" />
-          {projects.length > 0 ? (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-              {projects.map((p) => (
-                <div key={p.id} style={{ borderLeft: '3px solid #2563eb', paddingLeft: '16px' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-                    <h4 style={{ fontSize: '15px', fontWeight: '700', color: '#0f172a' }}>{p.project_name}</h4>
-                    <span style={{ fontSize: '12px', color: '#64748b' }}>
-                      {p.start_date} – {p.end_date || 'Present'}
-                    </span>
+        <div style={{ marginBottom: shownCerts.length > 0 ? (isOnePage ? '14px' : '20px') : 0 }}>
+          <SectionTitle title={isOnePage ? 'Key Project Engagements (Top 3)' : 'Professional Project Engagements'} />
+          {shownProjects.length > 0 ? (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: isOnePage ? '12px' : '18px' }}>
+              {shownProjects.map((p) => (
+                <div key={p.id || p.project_name} style={{ borderLeft: '3px solid #2563eb', paddingLeft: '14px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: '8px' }}>
+                    <h4 style={{ fontSize: '14.5px', fontWeight: '700', color: '#0f172a', margin: 0 }}>{p.project_name}</h4>
+                    <span style={{ fontSize: '12px', color: '#64748b', whiteSpace: 'nowrap' }}>{p.start_date} – {p.end_date || 'Present'}</span>
                   </div>
-                  <div style={{ fontSize: '13px', color: '#2563eb', fontWeight: '600', marginTop: '2px' }}>
-                    {p.customer_or_employer} · {p.industry}
+                  <div style={{ fontSize: '12.5px', color: '#2563eb', fontWeight: '600', marginTop: '2px' }}>
+                    {[p.customer_or_employer, p.industry].filter(Boolean).join(' · ')}
                   </div>
-                  {p.business_problem && (
-                    <div style={{ fontSize: '13px', color: '#475569', marginTop: '6px' }}>
-                      <strong>Business Context:</strong> {p.business_problem}
+                  {!isOnePage && p.business_problem && (
+                    <div style={{ fontSize: '13px', color: '#475569', marginTop: '5px' }}><strong>Business Context:</strong> {p.business_problem}</div>
+                  )}
+                  {p.individual_responsibilities && (
+                    <div style={{ fontSize: '12.5px', color: '#1e293b', marginTop: '4px' }}>
+                      <strong>{isOnePage ? 'Impact & Role:' : 'Key Responsibilities:'}</strong> {p.individual_responsibilities}
                     </div>
                   )}
-                  <div style={{ fontSize: '13px', color: '#1e293b', marginTop: '6px' }}>
-                    <strong>Key Responsibilities:</strong> {p.individual_responsibilities}
-                  </div>
                   {p.measurable_achievements && (
-                    <div style={{ fontSize: '13px', color: '#15803d', marginTop: '4px' }}>
-                      <strong>Key Achievements:</strong> {p.measurable_achievements}
-                    </div>
+                    <div style={{ fontSize: '12.5px', color: '#15803d', marginTop: '3px' }}><strong>Key Achievements:</strong> {p.measurable_achievements}</div>
                   )}
-                  <div style={{ marginTop: '8px' }}>
-                    <strong>Technologies Used: </strong>
-                    <span style={{ color: '#475569', fontSize: '12.5px' }}>{p.technology_stack}</span>
-                  </div>
+                  {p.technology_stack && (
+                    <div style={{ marginTop: '5px', fontSize: '12px', color: '#475569' }}><strong>Technologies Used:</strong> {p.technology_stack}</div>
+                  )}
                 </div>
               ))}
             </div>
-          ) : (
-            <div style={{ fontSize: '13px', color: '#94a3b8' }}>No project experience recorded.</div>
-          )}
+          ) : <div style={{ fontSize: '13px', color: '#94a3b8' }}>No project experience recorded.</div>}
         </div>
+
+        {shownCerts.length > 0 && (
+          <div>
+            <SectionTitle title="Professional Certifications & Credentials" />
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              {shownCerts.map((c, idx) => (
+                <div key={c.id || idx} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', fontSize: '13px', gap: '10px', flexWrap: 'wrap' }}>
+                  <div>
+                    <strong style={{ color: '#0f172a' }}>{c.name}</strong> — <span style={{ color: '#2563eb' }}>{c.issuing_organization}</span>
+                    {c.credential_id && <span style={{ color: '#64748b', fontSize: '12px' }}> (ID: {c.credential_id})</span>}
+                  </div>
+                  <span style={{ fontSize: '12px', color: '#64748b' }}>
+                    {c.issue_date}{c.does_not_expire ? ' · Lifetime' : c.expiration_date ? ` – ${c.expiration_date}` : ''}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
     </div>
   )

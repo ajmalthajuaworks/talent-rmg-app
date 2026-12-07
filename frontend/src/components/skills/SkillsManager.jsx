@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { DEFAULT_SKILL_TAXONOMY } from '../../api'
 import SkillsTable from './SkillsTable'
 import SkillRatingModal from './SkillRatingModal'
@@ -17,10 +17,6 @@ export default function SkillsManager({
   const [modalOpen, setModalOpen] = useState(false)
   const [bulkModalOpen, setBulkModalOpen] = useState(false)
   const [editingCompetency, setEditingCompetency] = useState(null)
-
-  useEffect(() => {
-    if (initialDimension) setActiveDimension(initialDimension)
-  }, [initialDimension])
 
   const filteredCompetencies = competencies.filter((c) => {
     const dimMatch = (c.skill?.dimension || c.dimension) === activeDimension
@@ -55,7 +51,7 @@ export default function SkillsManager({
       skill_name: selectedSkill.name,
       dimension: selectedSkill.dimension,
       self_assessed_rating: rating,
-      approved_rating: editingCompetency ? editingCompetency.approved_rating : null,
+      approved_rating: null,
       validation_status: 'PENDING',
       manager_feedback: '',
       project_evidence: evidenceIds.map((id) => projects.find((p) => p.id === id)).filter(Boolean)
@@ -163,6 +159,7 @@ export default function SkillsManager({
       </div>
 
       <SkillRatingModal
+        key={`${editingCompetency?.id || 'new'}-${activeDimension}-${modalOpen}`}
         isOpen={modalOpen}
         onClose={() => setModalOpen(false)}
         onSubmit={handleModalSubmit}

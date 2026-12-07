@@ -29,7 +29,7 @@ export default function ProjectCard({ project, onEdit, onMapSkills, onDelete, is
     cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '5px'
   }
 
-  // Audit Project-Level Information Gaps (ENG-O12)
+  // Audit Project-Level Information Gaps
   const infoGaps = []
   if (!project.business_problem || project.business_problem.trim() === '') {
     infoGaps.push('Missing business problem statement')
@@ -90,7 +90,7 @@ export default function ProjectCard({ project, onEdit, onMapSkills, onDelete, is
       {infoGaps.length > 0 && (
         <div style={{ marginLeft: '27px', marginBottom: '12px', padding: '8px 12px', background: '#fffbeb', border: '1px solid #fde68a', borderRadius: '6px' }}>
           <div style={{ fontSize: '12px', fontWeight: '700', color: '#b45309', display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <span>⚠️ Information Gaps Detected (ENG-O12):</span>
+            <span>⚠️ Information Gaps Detected</span>
           </div>
           <ul style={{ margin: '4px 0 0 16px', padding: 0, fontSize: '11.5px', color: '#78350f' }}>
             {infoGaps.map((gap, i) => (

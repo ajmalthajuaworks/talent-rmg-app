@@ -1,5 +1,7 @@
 from rest_framework import serializers
+
 from .models import InternalProject, ProjectDemand, ResourceAllocation
+
 
 class InternalProjectSerializer(serializers.ModelSerializer):
     class Meta:

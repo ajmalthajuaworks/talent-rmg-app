@@ -1,6 +1,8 @@
-from django.test import TestCase
 from django.contrib.auth.models import User
-from talent.models import EmployeeProfile, Skill, ProjectExperience, CompetencyRating
+from django.test import TestCase
+
+from talent.models import CompetencyRating, EmployeeProfile, ProjectExperience, Skill
+
 
 class CompetencyEvidenceTests(TestCase):
     def setUp(self):
@@ -129,3 +131,49 @@ class CompetencyEvidenceTests(TestCase):
         self.assertEqual(comp.validation_status, 'PENDING')
         self.assertIn('Resubmitted:', comp.manager_feedback)
         self.assertIn(self.project, comp.project_evidence.all())
+
+    def test_reapproval_after_downgrade_updates_to_new_self_assessed_rating(self):
+        self.client.force_login(self.user)
+        # 1. Employee submits skill as ADVANCED (PENDING)
+        res1 = self.client.post('/api/talent/skills/add/', {
+            'skill_id': self.tech_skill.id,
+            'self_assessed_rating': 'ADVANCED',
+            'employee': self.profile.id,
+        }, content_type='application/json')
+        self.assertEqual(res1.status_code, 201)
+        comp = CompetencyRating.objects.get(employee=self.profile, skill=self.tech_skill)
+        self.assertEqual(comp.validation_status, 'PENDING')
+
+        # 2. Admin approves at downgraded INTERMEDIATE rating
+        admin = User.objects.create_user(username='admin_val', password='AdminPassword123!', is_staff=True)
+        self.client.force_login(admin)
+        val1 = self.client.post(f'/competencies/{comp.id}/validate/', {
+            'action': 'approve',
+            'approved_rating': 'INTERMEDIATE',
+        }, content_type='application/json')
+        self.assertEqual(val1.status_code, 200)
+        comp.refresh_from_db()
+        self.assertEqual(comp.approved_rating, 'INTERMEDIATE')
+        self.assertEqual(comp.validation_status, 'APPROVED')
+
+        # 3. Employee re-submits as ADVANCED with linked project evidence
+        self.client.force_login(self.user)
+        res2 = self.client.post('/api/talent/skills/add/', {
+            'skill_id': self.tech_skill.id,
+            'self_assessed_rating': 'ADVANCED',
+            'project_evidence': [self.project.id],
+            'employee': self.profile.id,
+        }, content_type='application/json')
+        self.assertEqual(res2.status_code, 201)
+        comp.refresh_from_db()
+        self.assertEqual(comp.validation_status, 'PENDING')
+        self.assertIsNone(comp.approved_rating)
+        self.assertIn(self.project, comp.project_evidence.all())
+
+        # 4. Admin approves without passing approved_rating param -> adopts ADVANCED
+        self.client.force_login(admin)
+        val2 = self.client.get(f'/competencies/{comp.id}/validate/?action=approve', HTTP_ACCEPT='application/json')
+        self.assertEqual(val2.status_code, 200)
+        comp.refresh_from_db()
+        self.assertEqual(comp.validation_status, 'APPROVED')
+        self.assertEqual(comp.approved_rating, 'ADVANCED')

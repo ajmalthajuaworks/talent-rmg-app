@@ -17,7 +17,7 @@ async function request(endpoint, options = {}) {
     },
   }
 
-  let res = null
+  let res
   try {
     res = await fetch(`/api/talent${endpoint}`, config)
   } catch {
@@ -28,7 +28,7 @@ async function request(endpoint, options = {}) {
     try {
       const directRes = await fetch(`http://127.0.0.1:8000/api/talent${endpoint}`, config)
       if (directRes && directRes.status !== 404) res = directRes
-    } catch {}
+    } catch (err) { console.warn(err) }
   }
 
   if (!res) throw new Error('Backend server is not reachable.')
@@ -76,15 +76,23 @@ export async function getProjectsApi(employeeId) {
 }
 
 export async function addProjectApi(projectData) {
+  const payload = {
+    ...projectData,
+    end_date: projectData.end_date ? projectData.end_date : null
+  }
   try {
-    return await request('/projects/add/', { method: 'POST', body: JSON.stringify(projectData) })
+    return await request('/projects/add/', { method: 'POST', body: JSON.stringify(payload) })
   } catch {
-    return await request('/experiences/', { method: 'POST', body: JSON.stringify(projectData) })
+    return await request('/experiences/', { method: 'POST', body: JSON.stringify(payload) })
   }
 }
 
 export async function updateProjectApi(projectId, projectData) {
-  return request(`/experiences/${projectId}/`, { method: 'PATCH', body: JSON.stringify(projectData) })
+  const payload = {
+    ...projectData,
+    end_date: projectData.end_date ? projectData.end_date : null
+  }
+  return request(`/experiences/${projectId}/`, { method: 'PATCH', body: JSON.stringify(payload) })
 }
 
 export async function deleteProjectApi(projectId, employeeId) {
@@ -111,7 +119,7 @@ export async function submitCompetencyRatingApi(data) {
     return await request('/skills/add/', { method: 'POST', body: JSON.stringify(data) })
   } catch {
     if (data.id && typeof data.id === 'number' && data.id < 1000000000) {
-      try { return await request(`/competencies/${data.id}/`, { method: 'PATCH', body: JSON.stringify(data) }) } catch {}
+      try { return await request(`/competencies/${data.id}/`, { method: 'PATCH', body: JSON.stringify(data) }) } catch (err) { console.warn(err) }
     }
     return await request('/competencies/', { method: 'POST', body: JSON.stringify(data) })
   }
@@ -131,7 +139,23 @@ export async function getCertificationsApi(employeeId) {
   return request(`/certifications/${query}`)
 }
 
+export async function parseCertificateApi(file) {
+  const fd = new FormData()
+  fd.append('certificate', file)
+  return request('/certifications/parse/', { method: 'POST', body: fd })
+}
+
 export async function addCertificationApi(certData) {
+  if (certData.certificate_file instanceof File) {
+    const fd = new FormData()
+    Object.entries(certData).forEach(([k, v]) => {
+      if (k === 'certificate_file' || v === null || v === undefined) return
+      if (k === 'expiration_date' && !v) return
+      fd.append(k, typeof v === 'boolean' ? String(v) : v)
+    })
+    fd.append('certificate_file', certData.certificate_file)
+    return request('/certifications/', { method: 'POST', body: fd })
+  }
   return request('/certifications/', {
     method: 'POST',
     body: JSON.stringify(certData),
@@ -166,4 +190,5 @@ export async function parseResumeApi(fileOrText) {
   return simulateResumeExtraction(fileOrText)
 }
 
+export { downloadResumePdfApi, getProfileHealthApi } from './resumeApi'
 export { DEFAULT_SKILL_TAXONOMY, simulateResumeExtraction } from './data/initialData'

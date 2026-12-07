@@ -1,6 +1,8 @@
-from django.test import TestCase
 from django.contrib.auth.models import User
+from django.test import TestCase
+
 from talent.models import EmployeeProfile, ProjectExperience
+
 
 class ProjectCrudTests(TestCase):
     def setUp(self):

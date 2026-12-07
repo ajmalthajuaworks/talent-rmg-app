@@ -1,17 +1,20 @@
 # admin_auth_views.py — Dedicated Admin Authentication Controllers
 import json
-from django.shortcuts import render, redirect
+
+from django.contrib import messages
 from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.models import User
-from django.views.decorators.csrf import csrf_exempt
-from django.contrib import messages
 from django.http import JsonResponse
+from django.shortcuts import redirect, render
+from django.views.decorators.csrf import csrf_exempt
+
 from .auth_views import is_api_request
+
 
 def parse_auth_data(request):
     if request.content_type == 'application/json':
         try: return json.loads(request.body)
-        except Exception: return {}
+        except (json.JSONDecodeError, TypeError, ValueError): return {}
     return request.POST
 
 @csrf_exempt

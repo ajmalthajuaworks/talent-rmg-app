@@ -1,18 +1,22 @@
 import json
-from django.shortcuts import render, redirect, get_object_or_404
-from django.contrib.auth.decorators import login_required
-from django.views.decorators.csrf import csrf_exempt
+
 from django.contrib import messages
+from django.contrib.auth.decorators import login_required
 from django.http import JsonResponse
-from .models import EmployeeProfile, Skill, ProjectExperience, CompetencyRating
-from .serializers import EmployeeProfileSerializer, ProjectExperienceSerializer, CompetencyRatingSerializer
-from .taxonomy_skill_data import ensure_skills_seeded
+from django.shortcuts import get_object_or_404, redirect, render
+from django.views.decorators.csrf import csrf_exempt
+
 from .auth_views import is_api_request
+from .models import CompetencyRating, EmployeeProfile, ProjectExperience, Skill
+from .profile_health_views import touch_profile_update
+from .serializers import CompetencyRatingSerializer, EmployeeProfileSerializer, ProjectExperienceSerializer
+from .taxonomy_skill_data import ensure_skills_seeded
+
 
 def parse_body(request):
     if request.content_type == 'application/json':
         try: return json.loads(request.body)
-        except Exception: return {}
+        except (json.JSONDecodeError, TypeError, ValueError): return {}
     return request.POST
 
 def get_target_profile(request, data):
@@ -57,18 +61,17 @@ def competency_validate(request, pk):
         action = str(data.get('action') or request.GET.get('action', 'approve')).lower()
         feedback = data.get('feedback') or data.get('manager_feedback') or request.GET.get('feedback', '')
         approved_rating = data.get('approved_rating') or request.GET.get('approved_rating', '')
-        if approved_rating:
-            comp.approved_rating = approved_rating
         if action in ['approve', 'approved']:
             comp.validation_status = 'APPROVED'
-            comp.approved_rating = comp.approved_rating or comp.self_assessed_rating
+            comp.approved_rating = approved_rating or comp.self_assessed_rating
             comp.manager_feedback = feedback or 'Approved by administrator.'
         elif action in ['reject', 'rejected']:
             comp.validation_status = 'REJECTED'
+            comp.approved_rating = None
             comp.manager_feedback = feedback or 'Needs further project evidence.'
         elif action in ['revise', 'revised']:
             comp.validation_status = 'REVISED'
-            comp.approved_rating = comp.approved_rating or comp.self_assessed_rating
+            comp.approved_rating = approved_rating or comp.self_assessed_rating
             comp.manager_feedback = feedback or 'Rating revised with manager feedback.'
         if feedback: comp.manager_feedback = feedback
         comp.save()
@@ -130,6 +133,7 @@ def project_add(request):
             technology_stack=data.get('technology_stack', ''), individual_responsibilities=data.get('individual_responsibilities', ''),
             measurable_achievements=data.get('measurable_achievements', '')
         )
+        touch_profile_update(profile)
         if is_api_request(request): return JsonResponse(ProjectExperienceSerializer(proj).data, status=201)
         messages.success(request, f'Project "{name}" added.')
     return redirect('dashboard')
@@ -144,8 +148,8 @@ def project_delete(request, pk):
             qs = qs.filter(employee=profile)
         proj = qs.first()
         if proj:
-            p_name = proj.project_name
-            proj.delete()
+            p_name, owner = proj.project_name, proj.employee
+            proj.delete(); touch_profile_update(owner)
             if is_api_request(request): return JsonResponse({'message': f'Project "{p_name}" deleted.'})
             messages.success(request, f'Project "{p_name}" deleted.')
         elif is_api_request(request):
@@ -165,20 +169,18 @@ def skill_add(request):
         name = data.get('skill_name') or data.get('name')
         rating = data.get('rating') or data.get('self_assessed_rating')
         if (s_val or code or name) and rating:
-            skill = (Skill.objects.filter(skill_code=code).first() if code else None) or \
-                    (Skill.objects.filter(name__iexact=name).first() if name else None) or \
-                    (Skill.objects.filter(skill_code=str(s_val)).first() if s_val else None) or \
-                    (Skill.objects.filter(id=int(s_val)).first() if str(s_val).isdigit() else None) or \
-                    (Skill.objects.filter(name__iexact=str(s_val)).first() if s_val else None)
-            if not skill:
-                skill = Skill.objects.create(name=name or str(s_val), skill_code=code or f"SKL-{Skill.objects.count()+1:03d}", dimension=data.get('dimension', 'TECHNICAL'))
+            qs = Skill.objects
+            skill = ((qs.filter(skill_code=code).first() if code else None) or (qs.filter(name__iexact=name).first() if name else None)
+                     or (qs.filter(skill_code=str(s_val)).first() if s_val else None) or (qs.filter(id=int(s_val)).first() if str(s_val).isdigit() else None)
+                     or (qs.filter(name__iexact=str(s_val)).first() if s_val else None))
+            if not skill: skill = Skill.objects.create(name=name or str(s_val), skill_code=code or f"SKL-{Skill.objects.count()+1:03d}", dimension=data.get('dimension', 'TECHNICAL'))
             comp, _ = CompetencyRating.objects.get_or_create(employee=profile, skill=skill, defaults={'self_assessed_rating': rating, 'validation_status': 'PENDING'})
-            comp.self_assessed_rating = rating
-            comp.validation_status = 'PENDING'
+            comp.self_assessed_rating = rating; comp.validation_status = 'PENDING'; comp.approved_rating = None
             if 'manager_feedback' in data: comp.manager_feedback = data['manager_feedback']
             comp.save()
             ev = data.get('project_evidence') or data.get('evidence_ids') or []
             if ev: comp.project_evidence.set(ProjectExperience.objects.filter(id__in=[p['id'] if isinstance(p, dict) else p for p in ev], employee=profile))
+            touch_profile_update(profile)
             if is_api_request(request): return JsonResponse(CompetencyRatingSerializer(comp).data, status=201)
             messages.success(request, f'Rating for "{skill.name}" submitted.')
     return redirect('dashboard')

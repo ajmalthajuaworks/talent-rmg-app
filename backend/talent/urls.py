@@ -1,13 +1,36 @@
-from django.urls import path, include
+from django.urls import include, path
 from rest_framework.routers import DefaultRouter
-from .views import (
-    EmployeeProfileViewSet, SkillViewSet, ProjectExperienceViewSet, CompetencyRatingViewSet, CertificationViewSet,
-    login_page, signup_page, logout_view, dashboard_view, profile_update,
-    project_add, project_delete, project_validate, skill_add, skill_delete, competency_validate,
-    admin_login_page, admin_logout_view, me_view, send_employee_feedback,
-    employee_complete_reminder, withdraw_employee_reminder, toggle_profile_completeness
-)
+
 from .resume_parser import resume_parse_view
+from .views import (
+    CertificationViewSet,
+    CompetencyRatingViewSet,
+    EmployeeProfileViewSet,
+    ProjectExperienceViewSet,
+    SkillViewSet,
+    admin_login_page,
+    admin_logout_view,
+    cert_parse_view,
+    competency_validate,
+    customer_resume_view,
+    dashboard_view,
+    employee_complete_reminder,
+    export_resume_pdf_view,
+    login_page,
+    logout_view,
+    me_view,
+    profile_health_view,
+    profile_update,
+    project_add,
+    project_delete,
+    project_validate,
+    send_employee_feedback,
+    signup_page,
+    skill_add,
+    skill_delete,
+    toggle_profile_completeness,
+    withdraw_employee_reminder,
+)
 
 router = DefaultRouter()
 router.register(r'employees', EmployeeProfileViewSet)
@@ -37,5 +60,12 @@ urlpatterns = [
     path('signup/', signup_page, name='talent_signup'),
     path('logout/', logout_view, name='talent_logout'),
     path('me/', me_view, name='talent_me'),
+    path('certifications/parse/', cert_parse_view, name='cert_parse'),
+    path('resume/customer/', customer_resume_view, name='customer_resume'),
+    path('employees/<int:employee_id>/customer-resume/', customer_resume_view, name='customer_resume_by_id'),
+    path('profile/health/', profile_health_view, name='profile_health'),
+    path('employees/<int:employee_id>/health/', profile_health_view, name='profile_health_by_id'),
+    path('resume/export-pdf/', export_resume_pdf_view, name='export_resume_pdf'),
+    path('employees/<int:employee_id>/export-pdf/', export_resume_pdf_view, name='export_resume_pdf_by_id'),
     path('', include(router.urls)),
 ]

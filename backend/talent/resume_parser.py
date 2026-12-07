@@ -1,13 +1,20 @@
-import io, json, re, zipfile
+import io
+import json
+import logging
+import re
 import xml.etree.ElementTree as ET
+import zipfile
+
+import google.generativeai as genai
 from django.conf import settings
 from django.http import JsonResponse
 from django.views.decorators.csrf import csrf_exempt
 from pypdf import PdfReader
-import google.generativeai as genai
-from .taxonomy_skill_data import DEFAULT_SKILLS, ensure_skills_seeded
-from .models import Skill
 
+from .models import Skill
+from .taxonomy_skill_data import DEFAULT_SKILLS, ensure_skills_seeded
+
+logger = logging.getLogger(__name__)
 TAXONOMY_NAMES = [s[0] for s in DEFAULT_SKILLS]
 GEMINI_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-3.1-flash-lite']
 
@@ -18,13 +25,13 @@ def extract_text_from_file(uploaded_file):
         try:
             reader = PdfReader(io.BytesIO(raw))
             return '\n'.join(p.extract_text() or '' for p in reader.pages)
-        except Exception: return ''
+        except (ValueError, KeyError, OSError): return ''
     if name.endswith('.docx'):
         try:
             with zipfile.ZipFile(io.BytesIO(raw)) as docx:
                 tree = ET.fromstring(docx.read('word/document.xml'))
                 return ' '.join(n.text for n in tree.iter() if n.text)
-        except Exception: return ''
+        except (zipfile.BadZipFile, ET.ParseError, KeyError, OSError): return ''
     try: return raw.decode('utf-8')
     except UnicodeDecodeError: return raw.decode('latin-1', errors='ignore')
 
@@ -82,8 +89,8 @@ def call_gemini_extraction(text, filename):
             data = json.loads(clean)
             data['filename'] = filename
             return enrich_skills_with_codes(data)
-        except Exception:
-            continue
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("Gemini model %s failed: %s", m_name, exc)
     return fallback_regex_parse(text, filename)
 
 def enrich_skills_with_codes(data):
@@ -118,7 +125,7 @@ def resume_parse_view(request):
             body = json.loads(request.body)
             text = body.get('resume_text', '')
             filename = body.get('filename', filename)
-        except Exception: text = ''
+        except (json.JSONDecodeError, TypeError, ValueError): text = ''
     else:
         text = request.POST.get('resume_text', '')
 

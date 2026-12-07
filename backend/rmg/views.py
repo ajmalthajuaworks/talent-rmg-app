@@ -1,6 +1,12 @@
 from rest_framework import viewsets
+
 from .models import InternalProject, ProjectDemand, ResourceAllocation
-from .serializers import InternalProjectSerializer, ProjectDemandSerializer, ResourceAllocationSerializer
+from .serializers import (
+    InternalProjectSerializer,
+    ProjectDemandSerializer,
+    ResourceAllocationSerializer,
+)
+
 
 class InternalProjectViewSet(viewsets.ModelViewSet):
     queryset = InternalProject.objects.all()

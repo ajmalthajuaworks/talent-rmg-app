@@ -1,7 +1,10 @@
 import json
-from django.test import TestCase, Client
+
 from django.contrib.auth.models import User
+from django.test import Client, TestCase
+
 from talent.models import EmployeeProfile
+
 
 class AuthTests(TestCase):
     def setUp(self):

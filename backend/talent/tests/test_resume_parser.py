@@ -1,8 +1,10 @@
 import json
-from django.test import TestCase, Client
+
+from django.test import Client, TestCase
 from django.urls import reverse
-from talent.models import Skill
+
 from talent.taxonomy_skill_data import ensure_skills_seeded
+
 
 class ResumeParserApiTest(TestCase):
     def setUp(self):
