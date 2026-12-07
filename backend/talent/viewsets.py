@@ -9,6 +9,7 @@ from .models import (
     ProjectExperience,
     Skill,
 )
+from .profile_health_views import touch_profile_update
 from .serializers import (
     CertificationSerializer,
     CompetencyRatingSerializer,
@@ -55,9 +56,19 @@ class ProjectExperienceViewSet(viewsets.ModelViewSet):
     def perform_create(self, serializer):
         user = self.request.user
         if user.is_authenticated and hasattr(user, 'employeeprofile'):
-            serializer.save(employee=user.employeeprofile)
+            obj = serializer.save(employee=user.employeeprofile)
         else:
-            serializer.save()
+            obj = serializer.save()
+        touch_profile_update(obj.employee)
+
+    def perform_update(self, serializer):
+        obj = serializer.save()
+        touch_profile_update(obj.employee)
+
+    def perform_destroy(self, instance):
+        emp = instance.employee
+        instance.delete()
+        touch_profile_update(emp)
 
 class CompetencyRatingViewSet(viewsets.ModelViewSet):
     queryset = CompetencyRating.objects.all().order_by('-id')
@@ -77,9 +88,14 @@ class CompetencyRatingViewSet(viewsets.ModelViewSet):
     def perform_create(self, serializer):
         user = self.request.user
         if user.is_authenticated and hasattr(user, 'employeeprofile'):
-            serializer.save(employee=user.employeeprofile, validation_status='PENDING')
+            obj = serializer.save(employee=user.employeeprofile, validation_status='PENDING')
         else:
-            serializer.save(validation_status='PENDING')
+            obj = serializer.save(validation_status='PENDING')
+        touch_profile_update(obj.employee)
+
+    def perform_update(self, serializer):
+        obj = serializer.save()
+        touch_profile_update(obj.employee)
 
 
 class CertificationViewSet(viewsets.ModelViewSet):
@@ -101,6 +117,11 @@ class CertificationViewSet(viewsets.ModelViewSet):
     def perform_create(self, serializer):
         user = self.request.user
         if user.is_authenticated and hasattr(user, 'employeeprofile'):
-            serializer.save(employee=user.employeeprofile)
+            obj = serializer.save(employee=user.employeeprofile)
         else:
-            serializer.save()
+            obj = serializer.save()
+        touch_profile_update(obj.employee)
+
+    def perform_update(self, serializer):
+        obj = serializer.save()
+        touch_profile_update(obj.employee)

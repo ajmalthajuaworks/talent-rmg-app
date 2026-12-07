@@ -1,5 +1,7 @@
 export default function TopNavbar({
   currentTab,
+  profile,
+  health,
   onNavigate,
   onLogout
 }) {
@@ -33,19 +35,37 @@ export default function TopNavbar({
     }
   }
 
+  const daysUntilDue = health?.days_until_due ?? profile?.days_until_due ?? 90
+  const daysSince = health?.days_since_update ?? profile?.days_since_update ?? 0
+  const status = health?.freshness_status || profile?.freshness_status || 'FRESH'
+  const isOverdue = status === 'OVERDUE' || daysUntilDue === 0
+  const isWarning = !isOverdue && (status === 'WARNING' || daysUntilDue <= 15)
+
+  const pillStyle = isOverdue
+    ? { background: '#fef2f2', color: '#dc2626', border: '1px solid #fecaca' }
+    : isWarning
+      ? { background: '#fffbeb', color: '#b45309', border: '1px solid #fde68a' }
+      : { background: '#f0fdf4', color: '#15803d', border: '1px solid #bbf7d0' }
+
+  const pillLabel = isOverdue
+    ? `⚠️ Refresh overdue (${daysSince}d)`
+    : isWarning
+      ? `⚠️ Update due in ${daysUntilDue} days`
+      : `🟢 Fresh · Update due in ${daysUntilDue} days`
+
   return (
     <header className="top-navbar no-print">
       <h1>{getTabHeading()}</h1>
       <div className="navbar-actions" style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-        
-        <span style={{ background: '#eff6ff', color: '#1d4ed8', border: '1px solid #bfdbfe', padding: '6px 12px', borderRadius: '99px', fontSize: '12.5px', fontWeight: '500', display: 'flex', alignItems: 'center', gap: '6px' }}>
-          <span>🔔</span> Profile update due in <strong style={{ fontWeight: '800' }}>12 days</strong>
-        </span>
         <button
-          onClick={() => onNavigate && onNavigate('profile-setup')}
-          className="btn btn-primary btn-sm"
-          style={{ fontWeight: '700' }}
+          type="button"
+          onClick={() => onNavigate && onNavigate('overview')}
+          style={{ ...pillStyle, padding: '6px 12px', borderRadius: '99px', fontSize: '12.5px', fontWeight: '600', display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer' }}
+          title="View Profile Freshness & Health"
         >
+          <span>{pillLabel}</span>
+        </button>
+        <button onClick={() => onNavigate && onNavigate('profile-setup')} className="btn btn-primary btn-sm" style={{ fontWeight: '700' }}>
           + Update Profile
         </button>
         <button onClick={onLogout} className="btn btn-secondary btn-sm" title="Log Out">

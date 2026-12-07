@@ -2,6 +2,7 @@
 from .admin_auth_views import admin_login_page, admin_logout_view
 from .auth_views import login_page, logout_view, me_view, signup_page
 from .cert_parser import cert_parse_view
+from .customer_resume_views import customer_resume_view
 from .feedback_views import (
     employee_complete_reminder,
     send_employee_feedback,
@@ -18,6 +19,8 @@ from .portal_views import (
     skill_add,
     skill_delete,
 )
+from .profile_health_views import profile_health_view
+from .resume_export_views import export_resume_pdf_view
 from .resume_parser import resume_parse_view
 from .viewsets import (
     CertificationViewSet,
@@ -37,11 +40,14 @@ __all__ = [
     'admin_logout_view',
     'cert_parse_view',
     'competency_validate',
+    'customer_resume_view',
     'dashboard_view',
     'employee_complete_reminder',
+    'export_resume_pdf_view',
     'login_page',
     'logout_view',
     'me_view',
+    'profile_health_view',
     'profile_update',
     'project_add',
     'project_delete',

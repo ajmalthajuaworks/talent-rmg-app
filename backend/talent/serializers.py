@@ -1,7 +1,14 @@
 from django.contrib.auth.models import User
 from rest_framework import serializers
 
-from .models import CompetencyRating, EmployeeProfile, ProjectExperience, Skill
+from .models import (
+    Certification,
+    CompetencyRating,
+    EmployeeProfile,
+    ProjectExperience,
+    Skill,
+)
+from .profile_health_views import get_freshness_metrics
 
 
 class UserSerializer(serializers.ModelSerializer):
@@ -9,18 +16,33 @@ class UserSerializer(serializers.ModelSerializer):
         model = User
         fields = ('id', 'username', 'first_name', 'last_name', 'email')
 
+
 class EmployeeProfileSerializer(serializers.ModelSerializer):
     user = UserSerializer(read_only=True)
     username = serializers.CharField(source='user.username', read_only=True)
-    
+    days_since_update = serializers.SerializerMethodField(read_only=True)
+    days_until_due = serializers.SerializerMethodField(read_only=True)
+    freshness_status = serializers.SerializerMethodField(read_only=True)
+
     class Meta:
         model = EmployeeProfile
         fields = '__all__'
+
+    def get_days_since_update(self, obj):
+        return get_freshness_metrics(obj)['days_since_update']
+
+    def get_days_until_due(self, obj):
+        return get_freshness_metrics(obj)['days_until_due']
+
+    def get_freshness_status(self, obj):
+        return get_freshness_metrics(obj)['freshness_status']
+
 
 class SkillSerializer(serializers.ModelSerializer):
     class Meta:
         model = Skill
         fields = '__all__'
+
 
 class ProjectExperienceSerializer(serializers.ModelSerializer):
     class Meta:
@@ -43,6 +65,7 @@ class ProjectExperienceSerializer(serializers.ModelSerializer):
             data.pop('start_date', None)
         return super().to_internal_value(data)
 
+
 class CompetencyRatingSerializer(serializers.ModelSerializer):
     skill = SkillSerializer(read_only=True)
     skill_id = serializers.PrimaryKeyRelatedField(
@@ -53,7 +76,7 @@ class CompetencyRatingSerializer(serializers.ModelSerializer):
     dimension = serializers.CharField(source='skill.dimension', read_only=True)
     project_evidence = ProjectExperienceSerializer(many=True, read_only=True)
     employee_name = serializers.SerializerMethodField(read_only=True)
-    
+
     class Meta:
         model = CompetencyRating
         fields = '__all__'
@@ -63,13 +86,6 @@ class CompetencyRatingSerializer(serializers.ModelSerializer):
             full = obj.employee.user.get_full_name()
             return full if full.strip() else obj.employee.user.username
         return 'Unknown'
-from .models import (
-    Certification,
-    CompetencyRating,
-    EmployeeProfile,
-    ProjectExperience,
-    Skill,
-)
 
 
 class CertificationSerializer(serializers.ModelSerializer):

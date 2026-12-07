@@ -12,6 +12,7 @@ export { default as RoadmapModal } from './layout/RoadmapModal'
 // Profile
 export { default as ProfileOverview } from './profile/ProfileOverview'
 export { default as ProfileSetup } from './profile/ProfileSetup'
+export { default as ProfileHealthCard } from './profile/ProfileHealthCard'
 export { default as ReadinessChecklist } from './profile/ReadinessChecklist'
 
 // Projects

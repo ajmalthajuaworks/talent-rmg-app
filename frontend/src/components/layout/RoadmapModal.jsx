@@ -31,7 +31,7 @@ export default function RoadmapModal({ isOpen, onClose }) {
     {
       week: 'Week 3',
       title: 'Competency Gap Analysis, Adjacent Skills & Certifications',
-      status: 'Current Week (Active)',
+      status: 'Complete',
       badgeClass: 'badge-approved',
       items: [
         'ENG-O12: Identify profile information gaps (missing project objectives, responsibilities, or technologies).',
@@ -43,8 +43,8 @@ export default function RoadmapModal({ isOpen, onClose }) {
     {
       week: 'Week 4',
       title: 'Customer Resume Generation, Multi-Format Export & Profile Freshness',
-      status: 'Planned for Week 4',
-      badgeClass: 'badge-draft',
+      status: 'Current Week (Active)',
+      badgeClass: 'badge-approved',
       items: [
         'ENG-O16: Generate customer-ready detailed resume and one-page professional summary (excluding internal ratings & codes).',
         'ENG-O17: Export generated resume profiles in customer-ready PDF and presentation formats.',
@@ -74,10 +74,10 @@ export default function RoadmapModal({ isOpen, onClose }) {
               <div
                 key={idx}
                 style={{
-                  border: idx === 0 ? '2px solid #2563eb' : '1px solid #e2e8f0',
+                  border: idx === 3 ? '2px solid #2563eb' : '1px solid #e2e8f0',
                   borderRadius: '12px',
                   padding: '18px 20px',
-                  background: idx === 0 ? '#f8fafc' : '#ffffff'
+                  background: idx === 3 ? '#f8fafc' : '#ffffff'
                 }}
               >
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>

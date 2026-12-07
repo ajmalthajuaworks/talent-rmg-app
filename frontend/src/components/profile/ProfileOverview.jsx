@@ -1,11 +1,14 @@
 import { useState } from 'react'
+import ProfileHealthCard from './ProfileHealthCard'
 import ReadinessChecklist from './ReadinessChecklist'
 
 export default function ProfileOverview({
   profile,
   onSaveProfile,
-  projects,
-  competencies,
+  projects = [],
+  competencies = [],
+  certifications = [],
+  health = null,
   onNavigate,
   onCompleteReminder
 }) {
@@ -99,6 +102,8 @@ export default function ProfileOverview({
           <div className="stat-card-desc">Client proposal match rate</div>
         </div>
       </div>
+
+      <ProfileHealthCard health={health} profile={profile} projects={projects} competencies={competencies} certifications={certifications} onNavigate={onNavigate} />
 
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 340px', gap: '24px', alignItems: 'start' }}>
         <div className="card">
