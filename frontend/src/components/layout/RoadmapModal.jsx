@@ -43,11 +43,11 @@ export default function RoadmapModal({ isOpen, onClose }) {
     {
       week: 'Week 4',
       title: 'Customer Resume Generation, Multi-Format Export & Profile Freshness',
-      status: 'Current Week (Active)',
+      status: 'Complete',
       badgeClass: 'badge-approved',
       items: [
         'ENG-O16: Generate customer-ready detailed resume and one-page professional summary (excluding internal ratings & codes).',
-        'ENG-O17: Export generated resume profiles in customer-ready PDF and presentation formats.',
+        'ENG-O17: Export customer-ready resume profiles in downloadable PDF and print formats.',
         'ENG-O18: Maintain profile freshness — automated update reminders and last substantive update tracking.',
         'ENG-O19: Review overall profile completeness, validation status dashboard, and profile health metric.',
       ]
