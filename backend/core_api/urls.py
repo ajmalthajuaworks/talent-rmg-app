@@ -14,6 +14,7 @@ urlpatterns = [
     path('admin-logout/', talent_views.admin_logout_view, name='admin_logout'),
     path('profile/update/', talent_views.profile_update, name='profile_update'),
     path('resume/parse/', talent_views.resume_parse_view, name='resume_parse_root'),
+    path('resume/ai-assist/', talent_views.ai_resume_assist_view, name='ai_resume_assist'),
     path('employees/<int:employee_id>/feedback/', talent_views.send_employee_feedback, name='send_employee_feedback_root'),
     path('employees/<int:employee_id>/toggle-complete/', talent_views.toggle_profile_completeness, name='toggle_profile_completeness_root'),
     path('employees/<int:employee_id>/withdraw-reminder/', talent_views.withdraw_employee_reminder, name='withdraw_employee_reminder_root'),

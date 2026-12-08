@@ -31,6 +31,7 @@ export { default as ValidationStatus } from './skills/ValidationStatus'
 export { default as ResumeUpload } from './resume/ResumeUpload'
 export { default as ResumePreview } from './resume/ResumePreview'
 export { default as ExtractedPreview } from './resume/ExtractedPreview'
+export { default as AiResumeAssistant } from './resume/AiResumeAssistant'
 
 // Certifications
 export { default as CertificationsManager } from './certification/certificate_manage'

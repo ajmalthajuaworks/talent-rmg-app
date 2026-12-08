@@ -45,7 +45,7 @@ export default function ProfileHealthCard({ health, profile, projects = [], comp
       <div className="card-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
         <div className="card-title">
           <span>🩺</span>
-          <span>Profile Health & Freshness (ENG-O18 / ENG-O19)</span>
+          <span>Profile Health & Freshness</span>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
           <span style={{ fontSize: '20px', fontWeight: '800', color: gradeColors.bar }}>{overall}/100</span>
