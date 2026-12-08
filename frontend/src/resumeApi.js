@@ -38,3 +38,12 @@ export async function downloadResumePdfApi(employeeId, mode = 'detailed') {
   link.remove()
   window.URL.revokeObjectURL(url)
 }
+
+export async function aiResumeAssistApi(payload) {
+  const res = await fetchTalent('/resume/ai-assist/', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify(payload || {}),
+  })
+  return res.json()
+}

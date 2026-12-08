@@ -1,8 +1,13 @@
 import { useState } from 'react'
 import { parseResumeApi } from '../../api'
+import AiResumeAssistant from './AiResumeAssistant'
 import ExtractedPreview from './ExtractedPreview'
 
-export default function ResumeUpload({ onImportExtractedData }) {
+export default function ResumeUpload({
+  profile, projects, competencies, certifications,
+  onImportExtractedData, onSaveProfile, onUpdateProject, onAddOrUpdateRating
+}) {
+  const [subTab, setSubTab] = useState('extract') // 'extract' | 'coach'
   const [mode, setMode] = useState('upload') // 'upload' | 'paste'
   const [file, setFile] = useState(null)
   const [pasteText, setPasteText] = useState('')
@@ -56,7 +61,32 @@ Summary: Experienced software engineer with deep proficiency in Python, Django, 
 
   return (
     <div>
-      <div className="card">
+      <div style={{ display: 'flex', gap: '8px', marginBottom: '16px', flexWrap: 'wrap' }}>
+        <button type="button" onClick={() => setSubTab('extract')} className={`btn btn-sm ${subTab === 'extract' ? 'btn-primary' : 'btn-secondary'}`}>
+          📤 Extract from Existing Resume
+        </button>
+        <button type="button" onClick={() => setSubTab('coach')} className={`btn btn-sm ${subTab === 'coach' ? 'btn-primary' : 'btn-secondary'}`}>
+          ✨ AI Resume Builder & Coach
+        </button>
+      </div>
+
+      {subTab === 'coach' ? (
+        <div className="card">
+          <div className="card-header">
+            <div className="card-title">
+              <span>🤖</span>
+              <span>AI Resume Builder & Coach</span>
+            </div>
+          </div>
+          <div className="card-body">
+            <AiResumeAssistant
+              profile={profile} projects={projects} competencies={competencies} certifications={certifications}
+              onSaveProfile={onSaveProfile} onUpdateProject={onUpdateProject} onAddOrUpdateRating={onAddOrUpdateRating}
+            />
+          </div>
+        </div>
+      ) : (
+        <div className="card">
         <div className="card-header">
           <div className="card-title">
             <span>📄</span>
@@ -157,6 +187,7 @@ Summary: Experienced software engineer with deep proficiency in Python, Django, 
           />
         </div>
       </div>
+      )}
     </div>
   )
 }

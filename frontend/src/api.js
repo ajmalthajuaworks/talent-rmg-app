@@ -190,5 +190,5 @@ export async function parseResumeApi(fileOrText) {
   return simulateResumeExtraction(fileOrText)
 }
 
-export { downloadResumePdfApi, getProfileHealthApi } from './resumeApi'
+export { aiResumeAssistApi, downloadResumePdfApi, getProfileHealthApi } from './resumeApi'
 export { DEFAULT_SKILL_TAXONOMY, simulateResumeExtraction } from './data/initialData'
