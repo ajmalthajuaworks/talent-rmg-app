@@ -48,16 +48,6 @@ talent-rmg-app/
 │   ├── Week 3/                  # Week 3 project report
 │   ├── ARCHITECTURE.md          # UML & C4 engineering documentation
 │   └── admin_dashboard_mock.html # Standalone admin UI mockup
-├── scripts/                     # Repo search & GSD validation scripts (`.ps1` and `.sh`)
-├── adapters/                    # Optional model-specific GSD adapters (`CLAUDE.md`, `GEMINI.md`, `GPT_OSS.md`)
-├── .planning/                   # GSD codebase mapping & planning artifacts (`codebase/`)
-├── .gsd/                        # GSD templates & workflow examples
-├── .agent/                      # GSD agent definitions, hooks, skills & workflows
-├── .agents/                     # Native subagent skills & workflow definitions
-├── .github/workflows/           # CI workflow (`ci.yml`)
-├── docker-compose.yml           # Local multi-container orchestration (`backend` + `frontend`)
-├── PROJECT_RULES.md             # Canonical GSD engineering rules
-└── GSD-STYLE.md                 # GSD formatting and style conventions
 ```
 
 ## Directory Purposes
