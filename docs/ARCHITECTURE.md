@@ -1,25 +1,26 @@
 # Architecture, Design Patterns & Engineering Defense Documentation
-**Project:** Talent Resource Management System (TalentRMG) — Actor 1: Engineer Portal  
-**Scope:** Objectives `ENG-O01` through `ENG-O19`  
-**Compliance Standard:** 4-Week Engineering Knowledge Rubric
+**Project:** Talent Resource Management System (TalentRMG) — Engineer & Admin Portals  
+**Scope:** Objectives `ENG-O01` through `ENG-O19`, Admin Review & Feedback, and RMG Core API  
+**Compliance Standard:** Engineering Knowledge & Code Quality Rubric (Rules 2.1–2.9)
 
 ---
 
 ## 1. UML Diagrams (Rule 2.1)
 
-### 1.1 UML Use-Case Diagram (Actor 1: Engineer / Employee)
+### 1.1 UML Use-Case Diagram (Engineer & Admin Actors)
 ```mermaid
 flowchart LR
     Actor1((Engineer / Actor 1))
+    Actor2((Admin / Manager))
 
     subgraph TalentRMG System Boundary
         UC1[UC-01: Authenticate / Register Account ENG-O01]
-        UC2[UC-02: Upload Resume & AI Auto-Extraction ENG-O02]
-        UC3[UC-03: Manage Project Experience Portfolio ENG-O04]
-        UC4[UC-04: Rate Competencies & Self-Assessment ENG-O06, O07, O08]
-        UC5[UC-05: Link Project Evidence to Ratings ENG-O05]
-        UC6[UC-06: View Profile Readiness Score ENG-O12]
-        UC7[UC-07: Generate Customer-Ready Resume ENG-O16, O17]
+        UC2[UC-02: Upload Resume & AI Extraction ENG-O02]
+        UC3[UC-03: Manage Projects & Certifications ENG-O04, O15]
+        UC4[UC-04: Rate Competencies & Link Evidence ENG-O05..O10]
+        UC5[UC-05: Gap Analysis, Adjacent Skills & Health ENG-O12..O14, O18..O19]
+        UC6[UC-06: Generate & Export Customer PDF Resume ENG-O16, O17]
+        UC7[UC-07: Validate Skills & Send Reminders ENG-O11]
     end
 
     Actor1 --> UC1
@@ -28,11 +29,11 @@ flowchart LR
     Actor1 --> UC4
     Actor1 --> UC5
     Actor1 --> UC6
-    Actor1 --> UC7
 
+    Actor2 --> UC7
     UC2 -.->|extends| UC3
     UC2 -.->|extends| UC4
-    UC4 -.->|requires| UC5
+    UC4 -.->|requires| UC3
 ```
 
 ### 1.2 UML Sequence Diagram (Resume Ingestion & Evidence-Backed Skill Rating)
@@ -40,24 +41,27 @@ flowchart LR
 sequenceDiagram
     autonumber
     actor Eng as Engineer (Actor 1)
-    participant UI as React Frontend (Vite)
+    participant UI as React Frontend (Vite / Nginx)
     participant API as Django REST API
-    participant DB as SQLite / PostgreSQL Database
+    participant AI as Google Gemini API
+    participant DB as PostgreSQL 16 (SQLite fallback)
 
     Eng->>UI: Uploads Resume (PDF/DOCX)
-    UI->>UI: Parse text & extract projects and skills (ENG-O02)
-    UI->>Eng: Shows extraction preview & suggested 6-level rating
-    Eng->>UI: Clicks "Import Extracted Data to Profile"
-    
-    Eng->>UI: Opens "Skills & Ratings" -> "Rate New Skill"
+    UI->>API: POST /api/talent/resume/parse/
+    API->>AI: Extract projects & taxonomy skills (with regex fallback)
+    AI-->>API: Structured JSON extraction
+    API-->>UI: Extraction preview & suggested 6-level ratings
+    Eng->>UI: Clicks "Apply Selected" to import projects & skills
+
+    Eng->>UI: Opens "Manage Skills" -> "Rate Single Skill"
     UI->>Eng: Displays taxonomy modal (Technical, Domain, Functional)
     Eng->>UI: Selects Skill, 6-level Rating & checks Project Evidence
-    UI->>API: POST /api/talent/skills/add/ {skill_id, rating, project_ids}
+    UI->>API: POST /api/talent/skills/add/ {skill_id, rating, project_evidence}
     API->>DB: INSERT / UPDATE CompetencyRating (status='PENDING')
     API->>DB: INSERT Project Evidence M2M links
     DB-->>API: Persisted CompetencyRating Record
     API-->>UI: HTTP 201 Created (JSON Response)
-    UI-->>Eng: Displays updated rating badge & readiness percentage
+    UI-->>Eng: Displays updated rating badge & refreshes Profile Health
 ```
 
 ---
@@ -67,36 +71,40 @@ sequenceDiagram
 ### 2.1 C4 Level 1: System Context Diagram
 ```mermaid
 flowchart TD
-    Engineer["👤 Engineer / Employee\n[Actor 1]\nManages profile, projects, skills & exports resume"]
-    Manager["👤 Competency / Delivery Manager\n[Actor 2/3]\nValidates ratings & approves evidence (Future)"]
+    Engineer["👤 Engineer / Employee\n[Actor 1]\nManages profile, projects, skills, certs & exports PDF CV"]
+    Manager["👤 Admin / Resource Manager\n[Actor 2]\nValidates ratings, reviews projects & sends update reminders"]
     
-    System["📦 TalentRMG Application\n[Software System]\nCentralized resource competency & profile system"]
+    System["📦 TalentRMG Application\n[Software System]\nCentralized resource competency, resume & RMG platform"]
     
-    ExternalStorage["🗄️ Resume Document Storage\n[System]\nStores uploaded resume files & CV exports"]
+    Gemini["🤖 Google Gemini API\n[External AI System]\nParses resumes/certificates & powers AI Resume Coach"]
+    ExternalStorage["🗄️ Media File Storage\n[Local Volume /media/]\nStores uploaded certificate PDFs/images & exports"]
 
-    Engineer -->|"Logs in, submits self-assessments,\nuploads resume & generates CV"| System
-    Manager -.->|"Reviews submissions (Weeks 2-4)"| System
-    System -->|"Saves & retrieves resumes"| ExternalStorage
+    Engineer -->|"Logs in, submits self-assessments,\nuploads resume & generates PDF CV"| System
+    Manager -->|"Logs into Admin Portal,\napproves/revises ratings & sends reminders"| System
+    System -->|"Extracts entities & polishes text"| Gemini
+    System -->|"Saves & serves certificate files"| ExternalStorage
 ```
 
 ### 2.2 C4 Level 2: Container Diagram
 ```mermaid
 flowchart TD
     subgraph Browser
-        SPA["💻 Single Page Application (SPA)\n[React 19 / Vite / Vanilla CSS]\nRuns in user browser, responsive UI,\nstate management & API client (Port 5173 / 3000)"]
+        SPA["💻 Single Page Application (SPA)\n[React 19 / Vite / CSS]\nEngineer Portal UI, state management & API client (Port 5173 / 3000)"]
+        AdminUI["🖥️ Admin Web UI\n[Django Templates / Vanilla JS]\nAdmin Portal at /admin-login/ & /dashboard/"]
     end
 
     subgraph Docker Network / Backend Host
-        WebProxy["🌐 Nginx Reverse Proxy\n[Web Server / Container]\nServes static assets & proxies /api to backend"]
+        WebProxy["🌐 Nginx Reverse Proxy\n[Web Server / Container]\nServes React dist/ & proxies /api/ to backend (Port 3000 -> 80)"]
         
-        API["⚙️ Backend Web Service\n[Python 3.11 / Django 6.1 / DRF]\nREST API, Authentication, Business Logic\n& Validation (Port 8000)"]
+        API["⚙️ Backend Web Service\n[Python 3.11+ / Django / DRF + ReportLab]\nREST APIs, Auth, AI Parsers, PDF Export & Admin Views (Port 8000)"]
         
-        Database[("💾 Database Container\n[SQLite / PostgreSQL]\nStores users, profiles, skills,\ncompetencies & projects")]
+        Database[("💾 Database Container\n[PostgreSQL 16 (postgres:16-alpine) / SQLite fallback]\nStores users, profiles, skills, competencies, projects, certs & RMG")]
     end
 
-    SPA -->|"HTTPS / REST API calls"| WebProxy
-    WebProxy -->|"Proxies /api requests"| API
-    API -->|"Django ORM Queries & Migrations"| Database
+    SPA -->|"HTTP / REST JSON & FormData"| WebProxy
+    WebProxy -->|"Proxies /api/ requests"| API
+    AdminUI -->|"Session Auth & Form/AJAX requests"| API
+    API -->|"Django ORM Queries (psycopg)"| Database
 ```
 
 ---
@@ -113,13 +121,17 @@ flowchart TD
 
 ---
 
-## 4. Design Pattern Implementation (Rule 2.4)
+## 4. Design Patterns Implemented (Rule 2.4)
 
-### Implemented Pattern: **Facade Pattern**
+### 4.1 Facade Pattern
 - **Location:** `backend/talent/views.py` & `frontend/src/api.js`
 - **Purpose:** 
-  - In `backend/talent/views.py`: Acts as a unified structural Facade that aggregates and exposes the decomposed sub-controllers (`auth_views.py`, `portal_views.py`, `viewsets.py`). This gives the URL router a clean, stable single point of entry while keeping individual implementation files strictly under 150 lines (SRP).
-  - In `frontend/src/api.js`: Provides a high-level client facade over `fetch()`, authentication headers, CSRF tokens, and mock fallbacks. Components never make raw `fetch` calls.
+  - In `backend/talent/views.py`: Acts as a unified structural Facade that aggregates and exposes the decomposed sub-controllers (`auth_views.py`, `admin_auth_views.py`, `portal_views.py`, `feedback_views.py`, `profile_health_views.py`, `customer_resume_views.py`, `resume_export_views.py`, `viewsets.py`). This gives `urls.py` a stable single entry point while keeping every Python module `<= 200` lines.
+  - In `frontend/src/api.js`: Provides a high-level client facade over `fetch()`, session credentials, proxy/direct-host fallback, and `resumeApi.js`. React components never construct raw `fetch` headers directly.
+
+### 4.2 Strategy / Graceful Fallback Pattern
+- **Location:** `backend/talent/resume_parser.py`, `backend/talent/cert_parser.py`, `backend/talent/ai_resume_assistant.py`
+- **Purpose:** Encapsulates interchangeable extraction/coaching strategies—trying `GEMINI_MODELS` via `google-generativeai` when `GEMINI_API_KEY` is configured and transparently falling back to deterministic local parsers (`fallback_regex_parse`, `fallback_cert_parse`, `_fallback_ai_assist`) when offline or on API errors.
 
 ---
 
@@ -130,82 +142,89 @@ The following 5 standard Linux operations cover the required operational compete
 1. **Processes (`ps`, `top`, `kill`, `pkill`):**
    ```bash
    # Inspect running application processes
-   ps aux | grep -E "python|nginx|node"
-   # Gracefully terminate a rogue process
+   ps aux | grep -E "python|nginx|postgres"
+   # Gracefully terminate a process
    kill -15 <PID>
    ```
 
 2. **Permissions (`chmod`, `chown`, `umask`):**
    ```bash
-   # Restrict secret credentials and database access
-   chmod 600 backend/db.sqlite3
-   # Set executable permissions on entrypoint script
-   chmod +x docker-entrypoint.sh
+   # Restrict secret credentials (GEMINI_API_KEY, POSTGRES_PASSWORD)
+   chmod 600 backend/.env
+   # Set executable permissions & web root ownership
+   chmod +x manage.py
    chown -R www-data:www-data /usr/share/nginx/html
    ```
 
 3. **Networking (`netstat`, `ss`, `curl`, `ip`):**
    ```bash
-   # Verify server port listening state
-   ss -tulpn | grep -E "8000|3000|80"
+   # Verify server port listening state (Django 8000, PostgreSQL 5432, Nginx 80)
+   ss -tulpn | grep -E "8000|5432|80"
    # Probe API health endpoint
    curl -I http://localhost:8000/api/talent/dashboard/
    ```
 
 4. **Logs & Monitoring (`journalctl`, `tail`, `grep`):**
    ```bash
-   # Follow live backend application logs in real-time
-   tail -f -n 100 /var/log/talent_app.log
-   # Filter for HTTP 500 errors or exceptions
-   grep -i "error\|exception" /var/log/talent_app.log
+   # Follow live backend container logs in real-time
+   docker compose logs -f --tail 100 backend
+   # Filter logs for HTTP 500 errors or exceptions
+   grep -iE "error|exception" /var/log/talent_app.log
    ```
 
 5. **Environment Variables (`export`, `env`, `.env`):**
    ```bash
    # Set operational runtime configuration
    export DJANGO_SETTINGS_MODULE=core_api.settings
-   export DEBUG=False
+   export POSTGRES_DB=talent_rmg
    # Print active environment values
-   printenv | grep -E "DJANGO|NODE"
+   printenv | grep -E "DJANGO|POSTGRES|NODE"
    ```
 
 ---
 
-## 6. Viva Defense Guide (Rules 2.8 & 2.9)
+## 6. 200-Line Source File Rule & Justifications (Rule 2.7)
 
-### 6.1 Key Classes for Explanation
+All **application logic source files** (`.py`, `.js`, and `.jsx` across `backend/` and `frontend/src/`, excluding auto-generated Django migrations) strictly comply with the **200-line limit** (largest: `backend/talent/portal_views.py` at 200 lines, `frontend/src/api.js` at 194 lines, `ValidationStatus.jsx` and `ResumeUpload.jsx` at 193 lines). Modular splitting (`views.py` facade + `resumeApi.js`) keeps files concise and single-responsibility.
+
+**Documented Technical Justifications for Non-Logic Assets (> 200 lines):**
+1. **`frontend/src/index.css` (579 lines) & `backend/talent/static/talent/admin_dashboard.css` (1,157 lines):** Central CSS stylesheets containing design-system tokens, layout grids, tables, badges, modal styles, and `@media print` rules; keeping styles centralized avoids duplicating CSS rules across 25+ React components.
+2. **`backend/talent/templates/talent/dashboard.html` (702 lines):** Django server-rendered Admin Portal template combining semantic HTML tables/modals with Django template tags (`{% for %}`, `{% url %}`) and scoped inline modal handlers.
+3. **`admin_dashboard_mock.html` & `docs/admin_dashboard_mock.html`:** Standalone static HTML design prototypes retained as visual reference artifacts, not executed by Django or React at runtime.
+
+---
+
+## 7. Viva Defense Guide (Rules 2.8 & 2.9)
+
+### 7.1 Key Classes for Explanation
 
 1. **`EmployeeProfile` (`backend/talent/models.py`)**:
    - One-to-one relationship with Django `User`.
-   - Stores enterprise identifiers (`employee_id`), job title (`designation`), and organizational unit (`department`).
-   - Serves as the foreign key anchor for all project experiences and competency ratings.
+   - Stores enterprise identifiers (`employee_id`), job title (`designation`), organizational unit (`department`), bio/contact metadata, `last_substantive_update`, and admin reminder fields (`admin_feedback`, `needs_project_update`, `reminder_status`).
+   - Serves as the foreign key anchor for project experiences, competency ratings, certifications, and RMG allocations.
 
 2. **`CompetencyRating` (`backend/talent/models.py`)**:
-   - Represents an employee's proficiency level on a specific `Skill`.
+   - Represents an employee's proficiency level on a specific `Skill` (`unique_together = ('employee', 'skill')`).
    - Uses the standard 6-level rating choices (`ZERO`, `TRAINED`, `BEGINNER`, `INTERMEDIATE`, `ADVANCED`, `EXPERT`).
-   - Tracks manager review status (`PENDING`, `APPROVED`, `REJECTED`).
-   - Maintains a Many-to-Many (`ManyToManyField`) relation with `ProjectExperience` as verifiable evidence.
+   - Separates `self_assessed_rating` from manager `approved_rating`, tracks `validation_status` (`DRAFT`, `PENDING`, `APPROVED`, `REJECTED`, `REVISED`), and maintains a `ManyToManyField` relation with `ProjectExperience` (`project_evidence`).
 
-### 6.2 Key Functions for Explanation
+### 7.2 Key Functions for Explanation
 
 1. **`signup_page()` (`backend/talent/auth_views.py`)**:
-   - Parses incoming JSON payload from React signup form.
-   - Validates password confirmation, duplicate usernames, and duplicate employee IDs.
-   - Creates the Django `User` and linked `EmployeeProfile` in a single atomic transaction.
+   - Parses incoming JSON/form payload from `SignupForm.jsx`.
+   - Validates password length/confirmation, unique `username`, and mandatory unique `employee_id`.
+   - Creates the Django `User` and linked `EmployeeProfile`, starts a session, and returns `201 Created`.
 
-2. **`dashboard_view()` (`backend/talent/portal_views.py`)**:
-   - Aggregates employee statistics: total ratings, approved count, pending count, and linked projects.
-   - Computes profile completeness score to inform the UI progress meter.
+2. **`competency_validate()` (`backend/talent/portal_views.py`)**:
+   - Handles admin review actions (`approve`, `reject`, `revise`) on a `CompetencyRating`.
+   - Updates `validation_status`, `approved_rating`, and `manager_feedback`, returning JSON for AJAX calls or redirecting to the review queue tab.
 
-3. **`handleImportExtractedData()` (`frontend/src/App.jsx`)**:
-   - Receives structured data parsed from uploaded resume.
-   - Deduplicates and maps skills to the organizational taxonomy codes (`DEFAULT_SKILL_TAXONOMY`).
-   - Automatically links extracted projects as initial supporting evidence.
+3. **`compute_profile_health()` (`backend/talent/profile_health_views.py`)**:
+   - Computes weighted profile health (`0.40 * completeness + 0.25 * validation + 0.20 * evidence + 0.15 * freshness`), 90-day freshness status, and grade (`EXCELLENT`, `GOOD`, `NEEDS_ATTENTION`).
 
-4. **`submitCompetencyRatingApi()` (`frontend/src/api.js`)**:
-   - Dispatches POST request with credentials to submit self-assessment ratings.
-   - Contains fallback logic to guarantee offline usability during local evaluation.
+4. **`handleImportExtractedData()` (`frontend/src/App.jsx`)**:
+   - Receives structured projects and skills from `ExtractedPreview.jsx`.
+   - Maps skills to `DEFAULT_SKILL_TAXONOMY`, persists projects and competencies via `api.js`, and refreshes profile health.
 
-5. **`ResumePreview()` (`frontend/src/components/ResumePreview.jsx`)**:
-   - Renders a customer-ready CV adhering to compliance rule `SYS-08`.
-   - Strips internal numeric scores and manager validation feedback, presenting only verified skills, industries, and project outcomes.
+5. **`ResumePreview()` (`frontend/src/components/resume/ResumePreview.jsx`)**:
+   - Renders a customer-ready CV adhering to compliance rule `SYS-08` (excluding `REJECTED` items, skill codes, and internal rating/feedback fields) in both Detailed and 1-Page Executive Summary modes, with ReportLab PDF export via `downloadResumePdfApi()`.

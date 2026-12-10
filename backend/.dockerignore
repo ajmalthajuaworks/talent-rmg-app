@@ -1,0 +1,12 @@
+venv/
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+.coverage
+.ruff_cache/
+db.sqlite3
+.env
+media/
+backup.json
+sqlite_backup.json
