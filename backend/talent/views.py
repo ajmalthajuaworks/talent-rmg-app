@@ -4,12 +4,14 @@ from .ai_resume_assistant import ai_resume_assist_view
 from .auth_views import login_page, logout_view, me_view, signup_page
 from .cert_parser import cert_parse_view
 from .customer_resume_views import customer_resume_view
+from .customer_tailor_views import tailor_customer_resume_view
 from .feedback_views import (
     employee_complete_reminder,
     send_employee_feedback,
     toggle_profile_completeness,
     withdraw_employee_reminder,
 )
+from .jd_gap_views import jd_gap_analysis_view
 from .portal_views import (
     competency_validate,
     dashboard_view,
@@ -46,6 +48,7 @@ __all__ = [
     'dashboard_view',
     'employee_complete_reminder',
     'export_resume_pdf_view',
+    'jd_gap_analysis_view',
     'login_page',
     'logout_view',
     'me_view',
@@ -59,6 +62,7 @@ __all__ = [
     'signup_page',
     'skill_add',
     'skill_delete',
+    'tailor_customer_resume_view',
     'toggle_profile_completeness',
     'withdraw_employee_reminder'
 ]

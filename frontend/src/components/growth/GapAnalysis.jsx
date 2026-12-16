@@ -1,14 +1,20 @@
 import { useState, useMemo } from 'react'
 import AdjacentSkills from './AdjacentSkills'
 import { TARGET_CAREER_PROFILES, RATING_LEVELS } from './careerProfilesData'
+import { computeSkillExperienceMap } from './experienceUtils'
 
-export default function GapAnalysis({ competencies = [], projects = [], onAddOrUpdateRating, onNavigate }) {
+export default function GapAnalysis({ profile = {}, competencies = [], projects = [], onAddOrUpdateRating, onNavigate }) {
   const [selectedProfileId, setSelectedProfileId] = useState('fullstack-senior')
   const [activeGrowthTab, setActiveGrowthTab] = useState('benchmarks')
 
   const selectedProfile = useMemo(() => {
     return TARGET_CAREER_PROFILES.find((p) => p.id === selectedProfileId) || TARGET_CAREER_PROFILES[0]
   }, [selectedProfileId])
+
+  const { skillYears, totalProjectYears } = useMemo(() => computeSkillExperienceMap(projects), [projects])
+  const employeeYears = Math.round((parseFloat(profile?.years_of_experience) || totalProjectYears || 0) * 10) / 10
+  const expMet = employeeYears >= selectedProfile.minYears
+  const expDiff = Math.max(0, Math.round((selectedProfile.minYears - employeeYears) * 10) / 10)
 
   const currentSkillMap = useMemo(() => {
     const map = {}
@@ -23,41 +29,44 @@ export default function GapAnalysis({ competencies = [], projects = [], onAddOrU
   }, [competencies])
 
   const analysisResults = useMemo(() => {
-    let metCount = 0; let totalScoreEarned = 0; let totalScoreTarget = 0
+    let metCount = 0; let skillFractionSum = 0
     const rows = []
     for (const req of selectedProfile.requirements) {
       const targetVal = RATING_LEVELS[req.minRating] || 3
-      totalScoreTarget += targetVal
       const current = currentSkillMap[req.skillCode] || currentSkillMap[req.skillName.toLowerCase()]
       const currentRating = current ? current.rating : null
       const currentVal = currentRating ? (RATING_LEVELS[currentRating] || 0) : 0
-      totalScoreEarned += Math.min(currentVal, targetVal)
+      const yearsExp = skillYears[req.skillName.toLowerCase()] || 0
+      const expGap = Math.max(0, Math.round((req.minYears - yearsExp) * 10) / 10)
+      const diff = targetVal - currentVal
+
       let status = 'MET'; let gapText = 'Target Met'
       if (!currentRating) { status = 'MISSING'; gapText = 'Not Rated on Profile' }
-      else if (currentVal < targetVal) { const diff = targetVal - currentVal; status = 'GAP'; gapText = `Need +${diff} level${diff > 1 ? 's' : ''}` }
+      else if (currentVal < targetVal && yearsExp < req.minYears) { status = 'GAP'; gapText = `Need +${diff} lvl & +${expGap} yrs` }
+      else if (currentVal < targetVal) { status = 'GAP'; gapText = `Need +${diff} level${diff > 1 ? 's' : ''}` }
+      else if (yearsExp < req.minYears) { status = 'GAP'; gapText = `Need +${expGap} yrs exp` }
       else { metCount += 1 }
-      rows.push({ ...req, currentRating: currentRating || 'Not Rated', status, gapText, isMet: status === 'MET' })
+
+      const ratingRatio = currentRating ? Math.min(currentVal, targetVal) / targetVal : 0
+      const expRatio = req.minYears > 0 ? Math.min(1, yearsExp / req.minYears) : 1
+      skillFractionSum += currentRating ? (0.6 * ratingRatio + 0.4 * expRatio) : 0
+      rows.push({ ...req, yearsExp, targetVal, currentRating: currentRating || 'Not Rated', status, gapText, isMet: status === 'MET' })
     }
-    const readinessPercentage = Math.round((totalScoreEarned / (totalScoreTarget || 1)) * 100)
+    rows.sort((a, b) => (Number(b.isCore) - Number(a.isCore)) || (b.yearsExp - a.yearsExp))
+    const skillScore = (skillFractionSum / (selectedProfile.requirements.length || 1)) * 100
+    const posExpScore = (selectedProfile.minYears > 0 ? Math.min(1, employeeYears / selectedProfile.minYears) : 1) * 100
+    const readinessPercentage = Math.round(0.7 * skillScore + 0.3 * posExpScore)
     return { rows, metCount, totalCount: selectedProfile.requirements.length, readinessPercentage }
-  }, [selectedProfile, currentSkillMap])
+  }, [selectedProfile, currentSkillMap, skillYears, employeeYears])
 
   return (
     <div>
       <div style={{ display: 'flex', gap: '12px', marginBottom: '20px' }}>
-        <button
-          type="button" onClick={() => setActiveGrowthTab('benchmarks')}
-          className={`btn btn-sm ${activeGrowthTab === 'benchmarks' ? 'btn-primary' : 'btn-secondary'}`}
-          style={{ fontWeight: '700', borderRadius: '8px' }}
-        >
-          📊 Target Career Benchmarks 
+        <button type="button" onClick={() => setActiveGrowthTab('benchmarks')} className={`btn btn-sm ${activeGrowthTab === 'benchmarks' ? 'btn-primary' : 'btn-secondary'}`} style={{ fontWeight: '700', borderRadius: '8px' }}>
+          📊 Target Career Benchmarks
         </button>
-        <button
-          type="button" onClick={() => setActiveGrowthTab('adjacent')}
-          className={`btn btn-sm ${activeGrowthTab === 'adjacent' ? 'btn-primary' : 'btn-secondary'}`}
-          style={{ fontWeight: '700', borderRadius: '8px' }}
-        >
-          🔄 Adjacent & Transferable Skills 
+        <button type="button" onClick={() => setActiveGrowthTab('adjacent')} className={`btn btn-sm ${activeGrowthTab === 'adjacent' ? 'btn-primary' : 'btn-secondary'}`} style={{ fontWeight: '700', borderRadius: '8px' }}>
+          🔄 Adjacent & Transferable Skills
         </button>
       </div>
 
@@ -72,7 +81,7 @@ export default function GapAnalysis({ competencies = [], projects = [], onAddOrU
                   <span>📊</span> Competency Gap Analysis & Career Benchmarks
                 </h2>
                 <p style={{ fontSize: '13px', color: '#64748b', margin: '4px 0 0 0' }}>
-                  Benchmark verified skill levels against target engineering profiles to identify readiness gaps (ENG-O13).
+                  Evaluates both skill ratings and hands-on years of experience against the selected target position (ENG-O13).
                 </p>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -86,8 +95,11 @@ export default function GapAnalysis({ competencies = [], projects = [], onAddOrU
             <div style={{ marginTop: '20px', padding: '16px 20px', background: '#f8fafc', borderRadius: '10px', border: '1px solid #e2e8f0', display: 'grid', gridTemplateColumns: '1fr auto', gap: '20px', alignItems: 'center' }}>
               <div>
                 <div style={{ fontSize: '14.5px', fontWeight: '800', color: '#0f172a' }}>{selectedProfile.title}</div>
-                <div style={{ fontSize: '12.5px', color: '#64748b', marginTop: '3px' }}>
-                  Unit: <strong>{selectedProfile.department}</strong> · Experience Target: <strong>{selectedProfile.experienceTarget}</strong>
+                <div style={{ fontSize: '12.5px', color: '#64748b', marginTop: '4px', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px' }}>
+                  <span>Unit: <strong>{selectedProfile.department}</strong> · Target: <strong>{selectedProfile.experienceTarget}</strong> · Your Experience: <strong>{employeeYears} yrs</strong></span>
+                  <span className="badge" style={{ background: expMet ? '#dcfce7' : '#fef3c7', color: expMet ? '#15803d' : '#b45309', fontWeight: '800', fontSize: '11px' }}>
+                    {expMet ? `✓ Experience Met (${employeeYears} / ${selectedProfile.minYears}+ yrs)` : `⚠️ Need +${expDiff} yrs (${employeeYears} / ${selectedProfile.minYears} yrs needed)`}
+                  </span>
                 </div>
                 <div style={{ fontSize: '13px', color: '#334155', marginTop: '6px' }}>{selectedProfile.description}</div>
               </div>
@@ -96,15 +108,13 @@ export default function GapAnalysis({ competencies = [], projects = [], onAddOrU
                 <div style={{ fontSize: '26px', fontWeight: '900', color: analysisResults.readinessPercentage >= 75 ? '#16a34a' : analysisResults.readinessPercentage >= 50 ? '#d97706' : '#2563eb', marginTop: '2px' }}>
                   {analysisResults.readinessPercentage}%
                 </div>
-                <div style={{ fontSize: '11px', color: '#64748b', marginTop: '2px' }}>
-                  {analysisResults.metCount} of {analysisResults.totalCount} Skills Met
-                </div>
+                <div style={{ fontSize: '11px', color: '#64748b', marginTop: '2px' }}>{analysisResults.metCount} of {analysisResults.totalCount} Skills Met</div>
               </div>
             </div>
 
             <div style={{ marginTop: '16px' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', fontWeight: '600', color: '#475569', marginBottom: '6px' }}>
-                <span>Competency Coverage</span>
+                <span>Weighted Role Readiness (70% Skills & Rating/Exp + 30% Position Tenure)</span>
                 <span>{analysisResults.readinessPercentage}% Match</span>
               </div>
               <div className="progress-container" style={{ height: '10px' }}>
@@ -115,12 +125,8 @@ export default function GapAnalysis({ competencies = [], projects = [], onAddOrU
 
           <div className="card" style={{ borderRadius: '12px', border: '1px solid #e2e8f0', background: '#ffffff', boxShadow: '0 1px 3px rgba(0,0,0,0.03)', padding: '24px 28px' }}>
             <div className="card-header" style={{ padding: '0 0 16px 0', borderBottom: '1px solid #f1f5f9', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <div className="card-title" style={{ fontSize: '15px', fontWeight: '800' }}>
-                📋 Required Competencies & Readiness Delta
-              </div>
-              <button onClick={() => onNavigate && onNavigate('skills-technical')} className="btn btn-primary btn-sm">
-                + Manage Skills →
-              </button>
+              <div className="card-title" style={{ fontSize: '15px', fontWeight: '800' }}>📋 Required Competencies & Readiness Delta</div>
+              <button onClick={() => onNavigate && onNavigate('skills-technical')} className="btn btn-primary btn-sm">+ Manage Skills →</button>
             </div>
             <div className="table-wrapper" style={{ marginTop: '14px' }}>
               <table>
@@ -128,6 +134,7 @@ export default function GapAnalysis({ competencies = [], projects = [], onAddOrU
                   <tr>
                     <th>Skill Code</th>
                     <th>Required Competency</th>
+                    <th>Exp (Yrs)</th>
                     <th>Target Minimum Level</th>
                     <th>Your Current Level</th>
                     <th>Gap Status (ENG-O13)</th>
@@ -138,7 +145,11 @@ export default function GapAnalysis({ competencies = [], projects = [], onAddOrU
                   {analysisResults.rows.map((row, idx) => (
                     <tr key={idx}>
                       <td><code>{row.skillCode}</code></td>
-                      <td><strong>{row.skillName}</strong></td>
+                      <td>
+                        <strong>{row.skillName}</strong>
+                        {row.isCore && <span className="badge" style={{ marginLeft: '6px', background: '#eff6ff', color: '#1d4ed8', fontSize: '10.5px', fontWeight: '800' }}>Core</span>}
+                      </td>
+                      <td><span style={{ fontWeight: '700', color: row.yearsExp >= row.minYears ? '#15803d' : '#0f172a' }}>{row.yearsExp} / {row.minYears} yrs</span></td>
                       <td><span className="badge badge-rating" style={{ background: '#f1f5f9', color: '#1e293b', border: '1px solid #cbd5e1' }}>{row.minRating}</span></td>
                       <td>
                         <span className="badge" style={{ background: row.currentRating === 'Not Rated' ? '#f1f5f9' : '#eff6ff', color: row.currentRating === 'Not Rated' ? '#94a3b8' : '#1d4ed8', border: '1px solid', borderColor: row.currentRating === 'Not Rated' ? '#e2e8f0' : '#bfdbfe' }}>

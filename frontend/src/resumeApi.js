@@ -23,11 +23,27 @@ export async function getProfileHealthApi(employeeId) {
   return res.json()
 }
 
-export async function downloadResumePdfApi(employeeId, mode = 'detailed') {
-  const endpoint = employeeId
-    ? `/employees/${employeeId}/export-pdf/?mode=${encodeURIComponent(mode)}`
-    : `/resume/export-pdf/?mode=${encodeURIComponent(mode)}`
-  const res = await fetchTalent(endpoint)
+export async function downloadResumePdfApi(employeeId, mode = 'detailed', tailoredData = null) {
+  const base = employeeId ? `/employees/${employeeId}/export-pdf/` : '/resume/export-pdf/'
+  const isTailorObj = Boolean(tailoredData && !Array.isArray(tailoredData))
+  let res
+  if (isTailorObj) {
+    res = await fetchTalent(base, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        mode,
+        priority_skills: tailoredData.priority_skills || [],
+        tailored_summary: tailoredData.tailored_summary || '',
+        tailored_projects: tailoredData.tailored_projects || [],
+        tailored_certifications: tailoredData.tailored_certifications || [],
+      }),
+    })
+  } else {
+    const prio = Array.isArray(tailoredData) ? tailoredData : []
+    const qs = `mode=${encodeURIComponent(mode)}${prio.length ? `&priority_skills=${encodeURIComponent(prio.join(','))}` : ''}`
+    res = await fetchTalent(`${base}?${qs}`)
+  }
   const blob = await res.blob()
   const url = window.URL.createObjectURL(blob)
   const link = document.createElement('a')
@@ -41,6 +57,24 @@ export async function downloadResumePdfApi(employeeId, mode = 'detailed') {
 
 export async function aiResumeAssistApi(payload) {
   const res = await fetchTalent('/resume/ai-assist/', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify(payload || {}),
+  })
+  return res.json()
+}
+
+export async function analyzeJdGapApi(payload) {
+  const res = await fetchTalent('/resume/jd-gap/', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify(payload || {}),
+  })
+  return res.json()
+}
+
+export async function tailorCustomerResumeApi(payload) {
+  const res = await fetchTalent('/resume/tailor/', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
     body: JSON.stringify(payload || {}),

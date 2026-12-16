@@ -142,6 +142,11 @@ export default function App() {
     const newProjs = extracted.extractedProjects.map((p, i) => ({ ...p, id: Date.now() + i, employee: empId }))
     const newComps = mapExtractedCompetencies(extracted.extractedSkills, newProjs)
     setProjects([...newProjs, ...projects]); setCompetencies([...newComps, ...competencies]); setCurrentTab('projects')
+    if (extracted?.extractedYearsOfExperience) {
+      const yrs = String(extracted.extractedYearsOfExperience)
+      setProfile((prev) => ({ ...prev, years_of_experience: yrs }))
+      try { await updateProfileApi({ employee_id: profile?.employee_id || empId, user_id: user?.user_id || user?.id, years_of_experience: yrs }) } catch (err) { console.warn(err) }
+    }
     notify(`Imported ${newProjs.length} projects and ${newComps.length} skills!`)
     for (const p of newProjs) { try { await addProjectApi(p) } catch (err) { console.warn(err) } }
     for (const c of newComps) { try { await submitCompetencyRatingApi({ employee: empId, skill: c.skill_id, self_assessed_rating: c.self_assessed_rating, validation_status: 'PENDING' }) } catch (err) { console.warn(err) } }
@@ -178,7 +183,7 @@ export default function App() {
             <SkillsManager key={currentTab} competencies={competencies} projects={projects} initialDimension={currentTab === 'skills-domain' ? 'DOMAIN' : currentTab === 'skills-functional' ? 'FUNCTIONAL' : 'TECHNICAL'} onAddOrUpdateRating={handleAddOrUpdateRating} onBulkAddRatings={handleBulkAddRatings} onDeleteRating={handleDeleteRating} />
           )}
           {currentTab === 'resume' && <ResumePreview profile={profile} projects={projects} competencies={competencies} certifications={certifications} />}
-          {currentTab === 'gap-analysis' && <GapAnalysis competencies={competencies} projects={projects} onAddOrUpdateRating={handleAddOrUpdateRating} onNavigate={setCurrentTab} />}
+          {currentTab === 'gap-analysis' && <GapAnalysis profile={profile} competencies={competencies} projects={projects} onAddOrUpdateRating={handleAddOrUpdateRating} onNavigate={setCurrentTab} />}
           {currentTab === 'certifications' && <CertificationsManager certifications={certifications} onAddCertification={handleAddCertification} onDeleteCertification={handleDeleteCertification} />}
         </div>
       </main>

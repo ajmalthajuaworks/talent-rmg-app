@@ -17,6 +17,7 @@ from .views import (
     dashboard_view,
     employee_complete_reminder,
     export_resume_pdf_view,
+    jd_gap_analysis_view,
     login_page,
     logout_view,
     me_view,
@@ -29,6 +30,7 @@ from .views import (
     signup_page,
     skill_add,
     skill_delete,
+    tailor_customer_resume_view,
     toggle_profile_completeness,
     withdraw_employee_reminder,
 )
@@ -69,5 +71,9 @@ urlpatterns = [
     path('employees/<int:employee_id>/health/', profile_health_view, name='profile_health_by_id'),
     path('resume/export-pdf/', export_resume_pdf_view, name='export_resume_pdf'),
     path('employees/<int:employee_id>/export-pdf/', export_resume_pdf_view, name='export_resume_pdf_by_id'),
+    path('resume/jd-gap/', jd_gap_analysis_view, name='jd_gap_analysis'),
+    path('employees/<int:employee_id>/jd-gap/', jd_gap_analysis_view, name='jd_gap_analysis_by_id'),
+    path('resume/tailor/', tailor_customer_resume_view, name='tailor_customer_resume'),
+    path('employees/<int:employee_id>/tailor/', tailor_customer_resume_view, name='tailor_customer_resume_by_id'),
     path('', include(router.urls)),
 ]
