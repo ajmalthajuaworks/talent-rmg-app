@@ -21,7 +21,7 @@ export default function GapAnalysis({ profile = {}, competencies = [], projects 
     competencies.forEach((c) => {
       const code = c.skill?.skill_code || c.skill_code
       const name = c.skill?.name || c.skill_name
-      const rating = c.approved_rating || c.self_assessed_rating || 'ZERO'
+      const rating = c.approved_rating || c.self_assessed_rating || null
       if (code) map[code] = { rating, obj: c }
       if (name) map[name.toLowerCase()] = { rating, obj: c }
     })

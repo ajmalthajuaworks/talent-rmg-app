@@ -12,7 +12,7 @@ export default function SkillRatingModal({
   const [formSkillId, setFormSkillId] = useState(
     editingCompetency ? (editingCompetency.skill?.id || editingCompetency.skill_id) : (availableTaxonomy[0]?.id || '')
   )
-  const [formRating, setFormRating] = useState(editingCompetency?.self_assessed_rating || 'INTERMEDIATE')
+  const [formRating, setFormRating] = useState(editingCompetency?.self_assessed_rating || '')
   const [formEvidence, setFormEvidence] = useState(
     () => editingCompetency?.project_evidence?.map((p) => (typeof p === 'object' ? p.id : p)) || []
   )
@@ -100,6 +100,7 @@ export default function SkillRatingModal({
                 onChange={(e) => setFormRating(e.target.value)}
                 required
               >
+                <option value="">-- Select Proficiency Rating --</option>
                 <option value="ZERO">Zero Skill — No theoretical or practical knowledge</option>
                 <option value="TRAINED">Trained — Completed training / coursework</option>
                 <option value="BEGINNER">Beginner — Basic hands-on experience under guidance</option>

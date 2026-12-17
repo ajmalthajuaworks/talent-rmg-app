@@ -1,6 +1,8 @@
 // ExtractedPreview.jsx — Displays parsed projects and skills preview with cherry-pick selection
 import { useState } from 'react'
 
+const RATING_OPTIONS = ['ZERO', 'TRAINED', 'BEGINNER', 'INTERMEDIATE', 'ADVANCED', 'EXPERT']
+
 export default function ExtractedPreview({ extractionResult, imported, onImport }) {
   const [decisions, setDecisions] = useState(() => {
     const initial = {}
@@ -9,12 +11,16 @@ export default function ExtractedPreview({ extractionResult, imported, onImport 
     })
     return initial
   })
+  const [ratingOverrides, setRatingOverrides] = useState({})
 
   if (!extractionResult) return null
 
   const skills = extractionResult.extractedSkills || []
   const projects = extractionResult.extractedProjects || []
-  const acceptedSkills = skills.filter((_, idx) => decisions[idx] !== false)
+  const getRating = (s, idx) => ratingOverrides[idx] || s.suggestedRating || 'BEGINNER'
+  const acceptedSkills = skills
+    .map((s, idx) => ({ ...s, self_assessed_rating: getRating(s, idx) }))
+    .filter((_, idx) => decisions[idx] !== false)
 
   const handleToggle = (idx, status) => {
     setDecisions((prev) => ({ ...prev, [idx]: status }))
@@ -111,7 +117,7 @@ export default function ExtractedPreview({ extractionResult, imported, onImport 
                 <th>Code</th>
                 <th>Extracted Competency</th>
                 <th>Dimension</th>
-                <th>Suggested Rating</th>
+                <th>Self-Assessed Rating</th>
                 <th>Confidence</th>
                 <th>Status</th>
               </tr>
@@ -150,7 +156,22 @@ export default function ExtractedPreview({ extractionResult, imported, onImport 
                         {s.dimension}
                       </span>
                     </td>
-                    <td><span className="badge badge-approved">{s.suggestedRating}</span></td>
+                    <td>
+                      <select
+                        className="form-control"
+                        value={getRating(s, idx)}
+                        onChange={(e) => setRatingOverrides((prev) => ({ ...prev, [idx]: e.target.value }))}
+                        disabled={!isAccepted || imported}
+                        style={{ padding: '4px 8px', fontSize: '12px', minWidth: '140px' }}
+                      >
+                        {RATING_OPTIONS.map((lvl) => (
+                          <option key={lvl} value={lvl}>{lvl}</option>
+                        ))}
+                      </select>
+                      <div style={{ fontSize: '10.5px', color: '#64748b', marginTop: '3px' }}>
+                        {s.detectedYears > 0 ? `from ${s.detectedYears} yrs project exp` : 'Default baseline (Beginner)'}
+                      </div>
+                    </td>
                     <td><span style={{ color: '#16a34a', fontWeight: '700' }}>{s.confidence}</span></td>
                     <td>
                       {isAccepted ? (

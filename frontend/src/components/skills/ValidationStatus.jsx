@@ -33,7 +33,7 @@ export default function ValidationStatus({ competencies, projects, onAddOrUpdate
     const s = map[rating] || { bg: '#f1f5f9', color: '#64748b' }
     return (
       <span style={{ background: s.bg, color: s.color, padding: '3px 8px', borderRadius: '6px', fontSize: '11px', fontWeight: '700', textTransform: 'uppercase' }}>
-        {rating || 'INTERMEDIATE'}
+        {rating || 'UNRATED'}
       </span>
     )
   }

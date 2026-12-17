@@ -164,18 +164,18 @@ def skill_add(request):
         if not profile:
             if is_api_request(request): return JsonResponse({'error': 'Profile not found. Please log in.'}, status=401)
             return redirect('login')
-        s_val = data.get('skill_id') or data.get('skill')
-        code = data.get('skill_code') or data.get('code')
+        s_val, code = data.get('skill_id') or data.get('skill'), data.get('skill_code') or data.get('code')
         name = data.get('skill_name') or data.get('name')
-        rating = data.get('rating') or data.get('self_assessed_rating')
-        if (s_val or code or name) and rating:
+        rating = data.get('rating') or data.get('self_assessed_rating') or None
+        if s_val or code or name:
             qs = Skill.objects
             skill = ((qs.filter(skill_code=code).first() if code else None) or (qs.filter(name__iexact=name).first() if name else None)
                      or (qs.filter(skill_code=str(s_val)).first() if s_val else None) or (qs.filter(id=int(s_val)).first() if str(s_val).isdigit() else None)
                      or (qs.filter(name__iexact=str(s_val)).first() if s_val else None))
             if not skill: skill = Skill.objects.create(name=name or str(s_val), skill_code=code or f"SKL-{Skill.objects.count()+1:03d}", dimension=data.get('dimension', 'TECHNICAL'))
-            comp, _ = CompetencyRating.objects.get_or_create(employee=profile, skill=skill, defaults={'self_assessed_rating': rating, 'validation_status': 'PENDING'})
-            comp.self_assessed_rating = rating; comp.validation_status = 'PENDING'; comp.approved_rating = None
+            status = data.get('validation_status') or ('PENDING' if rating else 'DRAFT')
+            comp, _ = CompetencyRating.objects.get_or_create(employee=profile, skill=skill, defaults={'self_assessed_rating': rating, 'validation_status': status})
+            comp.self_assessed_rating = rating; comp.validation_status = status; comp.approved_rating = None
             if 'manager_feedback' in data: comp.manager_feedback = data['manager_feedback']
             comp.save()
             ev = data.get('project_evidence') or data.get('evidence_ids') or []

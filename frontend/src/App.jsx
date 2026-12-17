@@ -149,7 +149,7 @@ export default function App() {
     }
     notify(`Imported ${newProjs.length} projects and ${newComps.length} skills!`)
     for (const p of newProjs) { try { await addProjectApi(p) } catch (err) { console.warn(err) } }
-    for (const c of newComps) { try { await submitCompetencyRatingApi({ employee: empId, skill: c.skill_id, self_assessed_rating: c.self_assessed_rating, validation_status: 'PENDING' }) } catch (err) { console.warn(err) } }
+    for (const c of newComps) { try { await submitCompetencyRatingApi({ employee: empId, skill: c.skill_id, skill_code: c.skill_code || c.skill?.skill_code, skill_name: c.skill_name || c.skill?.name, dimension: c.dimension || c.skill?.dimension, self_assessed_rating: c.self_assessed_rating || null, validation_status: c.self_assessed_rating ? 'PENDING' : 'DRAFT' }) } catch (err) { console.warn(err) } }
     refreshHealth()
   }
 

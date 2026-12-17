@@ -66,9 +66,11 @@ export function mapExtractedCompetencies(extractedSkills, newProjs) {
     const matched = DEFAULT_SKILL_TAXONOMY.find((t) => t.skill_code === s.code || t.name.toLowerCase() === s.name.toLowerCase()) || {
       id: Date.now() + 100 + i, name: s.name, skill_code: s.code || `CUST-${i + 1}`, dimension: s.dimension || 'TECHNICAL'
     }
+    const rating = s.self_assessed_rating || s.suggestedRating || 'BEGINNER'
     return {
       id: Date.now() + 200 + i, skill: matched, skill_id: matched.id,
-      self_assessed_rating: s.suggestedRating || 'INTERMEDIATE', approved_rating: null,
+      skill_code: matched.skill_code, skill_name: matched.name, dimension: matched.dimension,
+      self_assessed_rating: rating, approved_rating: null,
       validation_status: 'PENDING', manager_feedback: '', project_evidence: newProjs
     }
   })
@@ -78,24 +80,25 @@ export function mapExtractedCompetencies(extractedSkills, newProjs) {
 export function simulateResumeExtraction(fileOrText) {
   return new Promise((resolve) => {
     setTimeout(() => {
-      const isCustomText = typeof fileOrText === 'string' && fileOrText.length > 5
-      const detected = isCustomText ? parseSkillsFromText(fileOrText) : []
+      const detected = typeof fileOrText === 'string' && fileOrText.length > 5 ? parseSkillsFromText(fileOrText) : []
+      const proj = {
+        project_name: 'Core Platform & Architecture Modernization', customer_or_employer: 'Enterprise Services',
+        industry: 'Technology', start_date: '2023-01-01', end_date: '',
+        business_problem: 'High-throughput system modernization and API scaling.',
+        technology_stack: detected.slice(0, 6).map((s) => s.name).join(', ') || 'Python, React, Cloud',
+        individual_responsibilities: 'Sprint delivery, microservice design, and code quality.',
+        measurable_achievements: 'Improved processing throughput and decreased error rates.'
+      }
+      const hay = `${proj.project_name} ${proj.technology_stack} ${proj.individual_responsibilities}`.toLowerCase()
+      const yrsProj = Math.max(0, Math.round(((Date.now() - new Date(proj.start_date).getTime()) / (86400000 * 365.25)) * 10) / 10)
+      const skills = detected.map((s) => {
+        const yrs = hay.includes(s.name.split(/[/&]/)[0].trim().toLowerCase()) ? yrsProj : 0
+        const r = yrs >= 5 ? 'EXPERT' : yrs >= 2 ? 'ADVANCED' : yrs >= 0.5 ? 'INTERMEDIATE' : 'BEGINNER'
+        return { ...s, detectedYears: yrs, suggestedRating: r }
+      })
       resolve({
         filename: typeof fileOrText === 'object' ? fileOrText?.name : 'Imported_Profile.txt',
-        extractedSummary: 'Extracted engineer profile and skills.',
-        extractedProjects: [
-          {
-            project_name: 'Core Platform & Architecture Modernization',
-            customer_or_employer: 'Enterprise Services',
-            industry: 'Technology',
-            start_date: '2023-01-01', end_date: '',
-            business_problem: 'High-throughput system modernization and API scaling.',
-            technology_stack: detected.slice(0, 6).map(s => s.name).join(', ') || 'Python, React, Cloud',
-            individual_responsibilities: 'Sprint delivery, microservice design, and code quality.',
-            measurable_achievements: 'Improved processing throughput and decreased error rates.'
-          }
-        ],
-        extractedSkills: detected
+        extractedSummary: 'Extracted engineer profile and skills.', extractedProjects: [proj], extractedSkills: skills
       })
     }, 400)
   })
@@ -148,7 +151,7 @@ export function parseSkillsFromText(text) {
     if (re.some(r => r.test(lower)) || lower.includes(skill.name.toLowerCase())) {
       matched.push({
         id: skill.id, name: skill.name, code: skill.skill_code,
-        dimension: skill.dimension, suggestedRating: 'INTERMEDIATE', confidence: '95%'
+        dimension: skill.dimension, suggestedRating: 'BEGINNER', confidence: '95%'
       })
       matchedIds.add(skill.id)
     }
@@ -169,7 +172,7 @@ export function parseSkillsFromText(text) {
       if (tax && !matchedIds.has(tax.id)) {
         matched.push({
           id: tax.id, name: tax.name, code: tax.skill_code,
-          dimension: tax.dimension, suggestedRating: 'INTERMEDIATE', confidence: '92%'
+          dimension: tax.dimension, suggestedRating: 'BEGINNER', confidence: '92%'
         })
         matchedIds.add(tax.id)
       } else if (!tax && !tLow.includes('experience') && !tLow.includes('summary') && !tLow.includes('years')) {
@@ -177,7 +180,7 @@ export function parseSkillsFromText(text) {
           id: Date.now() + Math.random(),
           name: tok.charAt(0).toUpperCase() + tok.slice(1),
           code: 'CUST-SKL', dimension: 'TECHNICAL',
-          suggestedRating: 'INTERMEDIATE', confidence: '85%', isCustom: true
+          suggestedRating: 'BEGINNER', confidence: '85%', isCustom: true
         })
       }
     }

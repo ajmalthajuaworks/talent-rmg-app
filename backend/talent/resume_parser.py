@@ -4,7 +4,7 @@ import logging
 import re
 import xml.etree.ElementTree as ET
 import zipfile
-from datetime import datetime
+from datetime import date, datetime
 
 import google.generativeai as genai
 from django.conf import settings
@@ -21,19 +21,16 @@ GEMINI_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-3.1-flash-
 
 
 def extract_text_from_file(uploaded_file):
-    name = (uploaded_file.name or '').lower()
-    raw = uploaded_file.read()
+    name, raw = (uploaded_file.name or '').lower(), uploaded_file.read()
     if name.endswith('.pdf'):
         try:
-            reader = PdfReader(io.BytesIO(raw))
-            return '\n'.join(p.extract_text() or '' for p in reader.pages)
+            return '\n'.join(p.extract_text() or '' for p in PdfReader(io.BytesIO(raw)).pages)
         except (ValueError, KeyError, OSError):
             return ''
     if name.endswith('.docx'):
         try:
             with zipfile.ZipFile(io.BytesIO(raw)) as docx:
-                tree = ET.fromstring(docx.read('word/document.xml'))
-                return ' '.join(n.text for n in tree.iter() if n.text)
+                return ' '.join(n.text for n in ET.fromstring(docx.read('word/document.xml')).iter() if n.text)
         except (zipfile.BadZipFile, ET.ParseError, KeyError, OSError):
             return ''
     try:
@@ -61,39 +58,70 @@ def _extract_years_from_text(text):
 
 def _normalize_date(val, fallback=''):
     txt = str(val or '').strip()
-    if re.match(r'^\d{4}-\d{2}-\d{2}$', txt):
-        return txt
-    if re.match(r'^\d{4}-\d{2}$', txt):
-        return f'{txt}-01'
-    if re.match(r'^\d{4}$', txt):
-        return f'{txt}-01-01'
-    return fallback
+    pats = ((r'^\d{4}-\d{2}-\d{2}$', ''), (r'^\d{4}-\d{2}$', '-01'), (r'^\d{4}$', '-01-01'))
+    return next((f'{txt}{suf}' for pat, suf in pats if re.match(pat, txt)), fallback)
+
+
+def _parse_date(val, default=None):
+    norm = _normalize_date(val, '')
+    try:
+        return datetime.strptime(norm, '%Y-%m-%d').date() if norm else default
+    except ValueError:
+        return default
+
+
+def compute_skill_years_from_projects(skill_name, projects):
+    low = (skill_name or '').strip().lower()
+    if not low or not projects:
+        return 0.0
+    parts = [p.strip() for p in re.split(r'[/&]', low) if len(p.strip()) >= 2]
+    first = parts[0].split()[0].split('.')[0] if parts else ''
+    skip = {'individual', 'industrial', 'technical', 'solution', 'financial', 'energy', 'rest'}
+    keys = ('technology_stack', 'individual_responsibilities', 'project_name')
+    intervals = []
+    for proj in projects:
+        hay = ' '.join(str(proj.get(k) or '') for k in keys).lower()
+        matched = any(p in hay for p in parts) or (
+            len(first) >= 3 and first not in skip and re.search(rf'\b{re.escape(first)}\b', hay)
+        )
+        if matched:
+            s, e = _parse_date(proj.get('start_date')), _parse_date(proj.get('end_date'), date.today())
+            if s and e:
+                intervals.append((s, max(s, e)))
+    merged = []
+    for s, e in sorted(intervals):
+        if merged and s <= merged[-1][1]:
+            merged[-1] = (merged[-1][0], max(merged[-1][1], e))
+        else:
+            merged.append((s, e))
+    return round(sum((e - s).days for s, e in merged) / 365.25, 1)
+
+
+def rating_from_years(years):
+    return next((lbl for t, lbl in ((5.0, 'EXPERT'), (2.0, 'ADVANCED'), (0.5, 'INTERMEDIATE')) if years >= t), 'BEGINNER')
 
 
 def fallback_regex_parse(text, filename):
     lower = text.lower()
-    skills = []
-    for name, code, dim, _ in DEFAULT_SKILLS:
-        pattern = r'\b' + re.escape(name.split('/')[0].split('&')[0].strip().lower()) + r'\b'
-        if re.search(pattern, lower):
-            skills.append({'name': name, 'code': code, 'dimension': dim, 'suggestedRating': 'INTERMEDIATE', 'confidence': '88%'})
-    return {
+    skills = [
+        {'name': n, 'code': c, 'dimension': d, 'confidence': '88%'}
+        for n, c, d, _ in DEFAULT_SKILLS
+        if re.search(r'\b' + re.escape(n.split('/')[0].split('&')[0].strip().lower()) + r'\b', lower)
+    ]
+    return enrich_skills_with_codes({
         'filename': filename,
         'extractedYearsOfExperience': _extract_years_from_text(text),
         'extractedSummary': text[:260].replace('\n', ' ') + '...' if len(text) > 80 else 'Resume profile imported.',
         'extractedProjects': [{
-            'project_name': 'Professional Client Engagement',
-            'customer_or_employer': 'Enterprise Client',
-            'industry': 'Information Technology',
-            'start_date': '2023-01-01',
-            'end_date': '',
+            'project_name': 'Professional Client Engagement', 'customer_or_employer': 'Enterprise Client',
+            'industry': 'Information Technology', 'start_date': '2023-01-01', 'end_date': '',
             'business_problem': 'End-to-end architecture and feature delivery.',
             'technology_stack': ', '.join([s['name'] for s in skills[:6]]) or 'Python, React, Cloud',
             'individual_responsibilities': 'Core development and sprint delivery.',
             'measurable_achievements': 'Delivered production features with on-time milestones.',
         }],
         'extractedSkills': skills,
-    }
+    })
 
 
 def call_gemini_extraction(text, filename):
@@ -103,14 +131,14 @@ def call_gemini_extraction(text, filename):
 
     genai.configure(api_key=key)
     prompt = (
-        'You are an expert Talent RMG entity extractor. Analyze the resume text below (exclude personal contact/identity details):\n'
-        "1. 'extractedYearsOfExperience': numeric string (e.g. '5' or '4.5') inferred from summary or project date ranges.\n"
-        "2. 'extractedSummary': 1-2 sentence professional overview.\n"
-        "3. 'extractedProjects': array of projects/roles with 'project_name', 'customer_or_employer', 'industry', "
-        "'start_date' (YYYY-MM-DD), 'end_date' (YYYY-MM-DD or ''), 'business_problem', "
-        "'technology_stack' (comma-separated), 'individual_responsibilities', 'measurable_achievements'.\n"
+        'You are an expert Talent RMG entity extractor. Analyze resume text (exclude contact/identity details):\n'
+        "1. 'extractedYearsOfExperience': numeric string (e.g. '5' or '4.5') from summary or project dates.\n"
+        "2. 'extractedSummary': 1-2 sentence overview.\n"
+        "3. 'extractedProjects': array with 'project_name', 'customer_or_employer', 'industry', 'start_date' "
+        "(YYYY-MM-DD), 'end_date' (YYYY-MM-DD or ''), 'business_problem', 'technology_stack', "
+        "'individual_responsibilities', 'measurable_achievements'.\n"
         f"4. 'extractedSkills': array mapped to {json.dumps(TAXONOMY_NAMES)} with "
-        "'name', 'dimension' ('TECHNICAL'|'DOMAIN'|'FUNCTIONAL'), 'suggestedRating', 'confidence'.\n"
+        "'name', 'dimension' ('TECHNICAL'|'DOMAIN'|'FUNCTIONAL'), 'confidence'.\n"
         f"Return ONLY valid JSON.\n\nResume Content:\n{text[:12000]}"
     )
 
@@ -133,16 +161,17 @@ def call_gemini_extraction(text, filename):
 def enrich_skills_with_codes(data):
     ensure_skills_seeded()
     code_map = {s.name.lower(): (s.skill_code, s.dimension) for s in Skill.objects.all()}
+    projects = data.get('extractedProjects', [])
     for item in data.get('extractedSkills', []):
         nm = item.get('name', '').lower()
-        if nm in code_map:
-            item['code'], item['dimension'] = code_map[nm]
+        match = code_map.get(nm) or next((code_map[k] for k in code_map if k in nm or nm in k), None)
+        if match:
+            item['code'], item['dimension'] = match
         else:
-            match = next((code_map[k] for k in code_map if k in nm or nm in k), None)
-            if match:
-                item['code'], item['dimension'] = match
-            else:
-                item['code'] = item.get('code') or 'SKL-GEN-001'
+            item['code'] = item.get('code') or 'SKL-GEN-001'
+        yrs = compute_skill_years_from_projects(item.get('name', ''), projects)
+        item['detectedYears'] = yrs
+        item['suggestedRating'] = rating_from_years(yrs)
     return data
 
 
