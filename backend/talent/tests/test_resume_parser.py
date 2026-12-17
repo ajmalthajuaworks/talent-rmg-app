@@ -1,6 +1,7 @@
 import json
 
 from django.contrib.auth.models import User
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import Client, TestCase
 from django.urls import reverse
 
@@ -112,3 +113,22 @@ class ResumeParserApiTest(TestCase):
     def test_parse_resume_get_method_not_allowed(self):
         response = self.client.get(reverse('resume_parse'))
         self.assertEqual(response.status_code, 405)
+
+    def test_corrupt_pdf_upload_returns_clean_400_not_500(self):
+        bad_pdf = SimpleUploadedFile('broken.pdf', b'%PDF-1.4\ncorrupt-bytes', content_type='application/pdf')
+        response = self.client.post(reverse('resume_parse'), data={'resume': bad_pdf})
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('error', response.json())
+
+    def test_enrich_handles_malformed_llm_shapes(self):
+        enriched = enrich_skills_with_codes({
+            'extractedProjects': [
+                None,
+                {'project_name': 'API', 'technology_stack': ['Python', 'Django'], 'start_date': '2022-01-01'},
+            ],
+            'extractedSkills': ['Python', None, {'name': None}, {'name': 'Docker'}],
+        })
+        self.assertEqual(len(enriched['extractedProjects']), 1)
+        self.assertEqual(enriched['extractedProjects'][0]['technology_stack'], 'Python, Django')
+        names = [s['name'] for s in enriched['extractedSkills']]
+        self.assertEqual(names, ['Python', 'Docker'])

@@ -62,9 +62,10 @@ export const INITIAL_DEMO_COMPETENCIES = [
 ]
 
 export function mapExtractedCompetencies(extractedSkills, newProjs) {
-  return extractedSkills.map((s, i) => {
-    const matched = DEFAULT_SKILL_TAXONOMY.find((t) => t.skill_code === s.code || t.name.toLowerCase() === s.name.toLowerCase()) || {
-      id: Date.now() + 100 + i, name: s.name, skill_code: s.code || `CUST-${i + 1}`, dimension: s.dimension || 'TECHNICAL'
+  return (extractedSkills || []).filter((s) => s && s.name).map((s, i) => {
+    const sName = String(s.name || 'Skill')
+    const matched = DEFAULT_SKILL_TAXONOMY.find((t) => t.skill_code === s.code || t.name.toLowerCase() === sName.toLowerCase()) || {
+      id: Date.now() + 100 + i, name: sName, skill_code: s.code || `CUST-${i + 1}`, dimension: s.dimension || 'TECHNICAL'
     }
     const rating = s.self_assessed_rating || s.suggestedRating || 'BEGINNER'
     return {

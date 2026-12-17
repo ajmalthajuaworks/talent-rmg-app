@@ -2,6 +2,8 @@
 import { useState } from 'react'
 
 const RATING_OPTIONS = ['ZERO', 'TRAINED', 'BEGINNER', 'INTERMEDIATE', 'ADVANCED', 'EXPERT']
+const toText = (v) => (Array.isArray(v) ? v.join(', ') : v && typeof v === 'object' ? JSON.stringify(v) : String(v ?? ''))
+const toTags = (v) => (Array.isArray(v) ? v : toText(v).split(',')).map((t) => String(t).trim()).filter(Boolean)
 
 export default function ExtractedPreview({ extractionResult, imported, onImport }) {
   const [decisions, setDecisions] = useState(() => {
@@ -15,8 +17,12 @@ export default function ExtractedPreview({ extractionResult, imported, onImport 
 
   if (!extractionResult) return null
 
-  const skills = extractionResult.extractedSkills || []
-  const projects = extractionResult.extractedProjects || []
+  const skills = Array.isArray(extractionResult.extractedSkills)
+    ? extractionResult.extractedSkills.filter((s) => s && (typeof s === 'string' || s.name))
+    : []
+  const projects = Array.isArray(extractionResult.extractedProjects)
+    ? extractionResult.extractedProjects.filter((p) => p && typeof p === 'object')
+    : []
   const getRating = (s, idx) => ratingOverrides[idx] || s.suggestedRating || 'BEGINNER'
   const acceptedSkills = skills
     .map((s, idx) => ({ ...s, self_assessed_rating: getRating(s, idx) }))
@@ -73,19 +79,19 @@ export default function ExtractedPreview({ extractionResult, imported, onImport 
             <div key={idx} style={{ border: '1px solid #e2e8f0', borderRadius: '10px', padding: '16px', background: '#fff' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '6px' }}>
                 <div>
-                  <div style={{ fontSize: '15px', fontWeight: '700', color: '#0f172a' }}>{p.project_name}</div>
+                  <div style={{ fontSize: '15px', fontWeight: '700', color: '#0f172a' }}>{toText(p.project_name)}</div>
                   <div style={{ fontSize: '12px', color: '#64748b' }}>
-                    <strong>{p.customer_or_employer}</strong> · {p.industry} · {p.start_date} to {p.end_date || 'Present'}
+                    <strong>{toText(p.customer_or_employer)}</strong> · {toText(p.industry)} · {toText(p.start_date)} to {toText(p.end_date) || 'Present'}
                   </div>
                 </div>
                 <span className="badge badge-rating">High Confidence</span>
               </div>
               <div style={{ fontSize: '13px', color: '#334155', margin: '8px 0', lineHeight: '1.4' }}>
-                {p.individual_responsibilities}
+                {toText(p.individual_responsibilities)}
               </div>
               <div>
-                {(p.technology_stack || '').split(',').map((t, i) => (
-                  <span key={i} className="badge-tag">{t.trim()}</span>
+                {toTags(p.technology_stack).map((t, i) => (
+                  <span key={i} className="badge-tag">{t}</span>
                 ))}
               </div>
             </div>

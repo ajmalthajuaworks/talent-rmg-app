@@ -22,17 +22,15 @@ GEMINI_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-3.1-flash-
 
 def extract_text_from_file(uploaded_file):
     name, raw = (uploaded_file.name or '').lower(), uploaded_file.read()
-    if name.endswith('.pdf'):
-        try:
+    try:
+        if name.endswith('.pdf'):
             return '\n'.join(p.extract_text() or '' for p in PdfReader(io.BytesIO(raw)).pages)
-        except (ValueError, KeyError, OSError):
-            return ''
-    if name.endswith('.docx'):
-        try:
+        if name.endswith('.docx'):
             with zipfile.ZipFile(io.BytesIO(raw)) as docx:
                 return ' '.join(n.text for n in ET.fromstring(docx.read('word/document.xml')).iter() if n.text)
-        except (zipfile.BadZipFile, ET.ParseError, KeyError, OSError):
-            return ''
+    except Exception as exc:  # noqa: BLE001
+        logger.warning('File text extraction failed (%s): %s', name, exc)
+        return ''
     try:
         return raw.decode('utf-8')
     except UnicodeDecodeError:
@@ -50,9 +48,8 @@ def _extract_years_from_text(text):
         now_y = datetime.now().year
         starts = [int(a) for a, _ in ranges]
         ends = [now_y if b.lower() in ('present', 'current') else int(b) for _, b in ranges]
-        span = max(0, max(ends) - min(starts))
-        if span > 0:
-            return str(span)
+        if max(ends) > min(starts):
+            return str(max(ends) - min(starts))
     return ''
 
 
@@ -79,7 +76,7 @@ def compute_skill_years_from_projects(skill_name, projects):
     skip = {'individual', 'industrial', 'technical', 'solution', 'financial', 'energy', 'rest'}
     keys = ('technology_stack', 'individual_responsibilities', 'project_name')
     intervals = []
-    for proj in projects:
+    for proj in (p for p in projects if isinstance(p, dict)):
         hay = ' '.join(str(proj.get(k) or '') for k in keys).lower()
         matched = any(p in hay for p in parts) or (
             len(first) >= 3 and first not in skip and re.search(rf'\b{re.escape(first)}\b', hay)
@@ -109,8 +106,7 @@ def fallback_regex_parse(text, filename):
         if re.search(r'\b' + re.escape(n.split('/')[0].split('&')[0].strip().lower()) + r'\b', lower)
     ]
     return enrich_skills_with_codes({
-        'filename': filename,
-        'extractedYearsOfExperience': _extract_years_from_text(text),
+        'filename': filename, 'extractedYearsOfExperience': _extract_years_from_text(text), 'extractedSkills': skills,
         'extractedSummary': text[:260].replace('\n', ' ') + '...' if len(text) > 80 else 'Resume profile imported.',
         'extractedProjects': [{
             'project_name': 'Professional Client Engagement', 'customer_or_employer': 'Enterprise Client',
@@ -118,9 +114,7 @@ def fallback_regex_parse(text, filename):
             'business_problem': 'End-to-end architecture and feature delivery.',
             'technology_stack': ', '.join([s['name'] for s in skills[:6]]) or 'Python, React, Cloud',
             'individual_responsibilities': 'Core development and sprint delivery.',
-            'measurable_achievements': 'Delivered production features with on-time milestones.',
-        }],
-        'extractedSkills': skills,
+            'measurable_achievements': 'Delivered production features with on-time milestones.'}],
     })
 
 
@@ -131,28 +125,23 @@ def call_gemini_extraction(text, filename):
 
     genai.configure(api_key=key)
     prompt = (
-        'You are an expert Talent RMG entity extractor. Analyze resume text (exclude contact/identity details):\n'
-        "1. 'extractedYearsOfExperience': numeric string (e.g. '5' or '4.5') from summary or project dates.\n"
-        "2. 'extractedSummary': 1-2 sentence overview.\n"
+        'You are an expert Talent RMG entity extractor. Analyze resume text (exclude contact details):\n'
+        "1. 'extractedYearsOfExperience': numeric string (e.g. '5' or '4.5'). 2. 'extractedSummary': 1-2 sentences.\n"
         "3. 'extractedProjects': array with 'project_name', 'customer_or_employer', 'industry', 'start_date' "
         "(YYYY-MM-DD), 'end_date' (YYYY-MM-DD or ''), 'business_problem', 'technology_stack', "
         "'individual_responsibilities', 'measurable_achievements'.\n"
-        f"4. 'extractedSkills': array mapped to {json.dumps(TAXONOMY_NAMES)} with "
-        "'name', 'dimension' ('TECHNICAL'|'DOMAIN'|'FUNCTIONAL'), 'confidence'.\n"
-        f"Return ONLY valid JSON.\n\nResume Content:\n{text[:12000]}"
+        f"4. 'extractedSkills': array mapped to {json.dumps(TAXONOMY_NAMES)} with 'name', 'dimension' "
+        f"('TECHNICAL'|'DOMAIN'|'FUNCTIONAL'), 'confidence'. Return ONLY valid JSON.\n\nResume:\n{text[:12000]}"
     )
 
     for m_name in GEMINI_MODELS:
         try:
             res = genai.GenerativeModel(m_name).generate_content(prompt, request_options={'timeout': 25})
-            clean = re.sub(r'^```(?:json)?\s*|\s*```$', '', res.text.strip())
-            data = json.loads(clean)
-            data['filename'] = filename
-            data['extractedYearsOfExperience'] = str(data.get('extractedYearsOfExperience') or _extract_years_from_text(text))
-            for proj in data.get('extractedProjects', []):
-                proj['start_date'] = _normalize_date(proj.get('start_date'), '2023-01-01')
-                proj['end_date'] = _normalize_date(proj.get('end_date'), '')
-            return enrich_skills_with_codes(data)
+            data = json.loads(re.sub(r'^```(?:json)?\s*|\s*```$', '', res.text.strip()))
+            if isinstance(data, dict):
+                data['filename'] = filename
+                data['extractedYearsOfExperience'] = str(data.get('extractedYearsOfExperience') or _extract_years_from_text(text))
+                return enrich_skills_with_codes(data)
         except Exception as exc:  # noqa: BLE001
             logger.warning('Gemini model %s failed: %s', m_name, exc)
     return fallback_regex_parse(text, filename)
@@ -160,18 +149,29 @@ def call_gemini_extraction(text, filename):
 
 def enrich_skills_with_codes(data):
     ensure_skills_seeded()
+    data = data if isinstance(data, dict) else {}
     code_map = {s.name.lower(): (s.skill_code, s.dimension) for s in Skill.objects.all()}
-    projects = data.get('extractedProjects', [])
-    for item in data.get('extractedSkills', []):
-        nm = item.get('name', '').lower()
+    projects = [p for p in (data.get('extractedProjects') or []) if isinstance(p, dict)]
+    txt_f = ('technology_stack', 'individual_responsibilities', 'business_problem', 'measurable_achievements')
+    for proj in projects:
+        proj['start_date'] = _normalize_date(proj.get('start_date'), '2023-01-01')
+        proj['end_date'] = _normalize_date(proj.get('end_date'), '')
+        proj.update({tf: ', '.join(str(x) for x in proj[tf] if x) for tf in txt_f if isinstance(proj.get(tf), list)})
+    norm_skills = []
+    for raw in (data.get('extractedSkills') if isinstance(data.get('extractedSkills'), list) else []):
+        item = {'name': raw} if isinstance(raw, str) else (dict(raw) if isinstance(raw, dict) else {})
+        nm_raw = str(item.get('name') or '').strip()
+        if not nm_raw:
+            continue
+        nm = nm_raw.lower()
         match = code_map.get(nm) or next((code_map[k] for k in code_map if k in nm or nm in k), None)
-        if match:
-            item['code'], item['dimension'] = match
-        else:
-            item['code'] = item.get('code') or 'SKL-GEN-001'
-        yrs = compute_skill_years_from_projects(item.get('name', ''), projects)
-        item['detectedYears'] = yrs
-        item['suggestedRating'] = rating_from_years(yrs)
+        item['name'], item['confidence'] = nm_raw, item.get('confidence') or '85%'
+        fallback_meta = (item.get('code') or 'SKL-GEN-001', item.get('dimension') or 'TECHNICAL')
+        item['code'], item['dimension'] = match or fallback_meta
+        yrs = compute_skill_years_from_projects(nm_raw, projects)
+        item['detectedYears'], item['suggestedRating'] = yrs, rating_from_years(yrs)
+        norm_skills.append(item)
+    data['extractedProjects'], data['extractedSkills'] = projects, norm_skills
     return data
 
 
@@ -183,7 +183,7 @@ def resume_parse_view(request):
     filename, text = 'Pasted_Profile.txt', ''
     if request.FILES.get('resume') or request.FILES.get('file'):
         f = request.FILES.get('resume') or request.FILES.get('file')
-        filename, text = f.name, extract_text_from_file(f)
+        filename, text = f.name or 'Uploaded_Resume', extract_text_from_file(f)
     elif request.content_type == 'application/json':
         try:
             body = json.loads(request.body)

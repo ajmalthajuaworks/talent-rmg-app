@@ -16,7 +16,8 @@ export default function ResumeUpload({
   const [imported, setImported] = useState(false)
 
   const handleFileChange = (e) => {
-    const selected = e.target.files[0]
+    const selected = e.target.files?.[0]
+    e.target.value = ''
     if (selected) {
       setFile(selected)
       triggerExtraction(selected)

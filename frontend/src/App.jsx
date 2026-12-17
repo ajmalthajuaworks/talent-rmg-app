@@ -139,8 +139,13 @@ export default function App() {
 
   const handleImportExtractedData = async (extracted) => {
     const empId = profile?.id || user?.profile?.id
-    const newProjs = extracted.extractedProjects.map((p, i) => ({ ...p, id: Date.now() + i, employee: empId }))
-    const newComps = mapExtractedCompetencies(extracted.extractedSkills, newProjs)
+    const toStr = (v) => (Array.isArray(v) ? v.join(', ') : String(v ?? ''))
+    const rawProjs = Array.isArray(extracted?.extractedProjects) ? extracted.extractedProjects : []
+    const newProjs = rawProjs.map((p, i) => ({
+      ...p, id: Date.now() + i, employee: empId,
+      technology_stack: toStr(p.technology_stack), individual_responsibilities: toStr(p.individual_responsibilities)
+    }))
+    const newComps = mapExtractedCompetencies(Array.isArray(extracted?.extractedSkills) ? extracted.extractedSkills : [], newProjs)
     setProjects([...newProjs, ...projects]); setCompetencies([...newComps, ...competencies]); setCurrentTab('projects')
     if (extracted?.extractedYearsOfExperience) {
       const yrs = String(extracted.extractedYearsOfExperience)
