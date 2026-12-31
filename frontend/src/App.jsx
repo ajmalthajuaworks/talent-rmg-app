@@ -1,7 +1,7 @@
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, useCallback } from 'react'
 import { Auth, Sidebar, TopNavbar, ProfileOverview, ProfileSetup, ResumeUpload, ProjectsManager, SkillsManager, ValidationStatus, ResumePreview, RoadmapModal, NotificationPopup, CertificationsManager, GapAnalysis } from './components'
 import { mapExtractedCompetencies } from './data/initialData'
-import { getMeApi, getOpenDemandsApi, getProjectsApi, addProjectApi, updateProjectApi, deleteProjectApi, getCompetenciesApi, submitCompetencyRatingApi, deleteCompetencyRatingApi, logoutApi, updateProfileApi, completeReminderApi, getCertificationsApi, addCertificationApi, deleteCertificationApi } from './api'
+import { getMeApi, getProjectsApi, addProjectApi, updateProjectApi, deleteProjectApi, getCompetenciesApi, submitCompetencyRatingApi, deleteCompetencyRatingApi, logoutApi, updateProfileApi, completeReminderApi, getCertificationsApi, addCertificationApi, deleteCertificationApi } from './api'
 import { getProfileHealthApi } from './resumeApi'
 
 export default function App() {
@@ -9,10 +9,11 @@ export default function App() {
   const [authChecking, setAuthChecking] = useState(true)
   const [currentTab, setCurrentTab] = useState(() => sessionStorage.getItem('talent_rmg_tab') || 'validation-status')
   const [roadmapOpen, setRoadmapOpen] = useState(false)
-  const [notifOpen, setNotifOpen] = useState(false)
+  const [notifDismissed, setNotifDismissed] = useState(false)
+  const [notifForcedOpen, setNotifForcedOpen] = useState(false)
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false)
   const [isOffline, setIsOffline] = useState(typeof navigator !== 'undefined' ? !navigator.onLine : false)
-  const [cachedNotifications, setCachedNotifications] = useState(() => {
+  const [cachedNotifications] = useState(() => {
     try {
       const saved = localStorage.getItem('talent_rmg_notifications')
       return saved ? JSON.parse(saved) : []
@@ -23,12 +24,20 @@ export default function App() {
   const [projects, setProjects] = useState([])
   const [competencies, setCompetencies] = useState([])
   const [certifications, setCertifications] = useState([])
-  const [openDemands, setOpenDemands] = useState([])
   const [profileHealth, setProfileHealth] = useState(null)
   const [profile, setProfile] = useState({
     employee_id: '', designation: '', department: '', phone: '', location: '', summary: '',
     years_of_experience: '', linkedin_url: '', user: { first_name: '', last_name: '', username: '', email: '' }
   })
+
+  const loadUserData = useCallback((u) => {
+    const empId = u?.profile?.id || u?.user_id
+    if (!empId) return
+    getProjectsApi(empId).then((d) => { const l = Array.isArray(d) ? d : d?.results; if (Array.isArray(l)) setProjects(l) }).catch((err) => console.warn(err))
+    getCompetenciesApi(empId).then((d) => { const l = Array.isArray(d) ? d : d?.results; if (Array.isArray(l)) setCompetencies(l) }).catch((err) => console.warn(err))
+    getCertificationsApi(empId).then((d) => { const l = Array.isArray(d) ? d : d?.results; if (Array.isArray(l)) setCertifications(l) }).catch((err) => console.warn(err))
+    getProfileHealthApi(empId).then(setProfileHealth).catch((err) => console.warn(err))
+  }, [])
 
   useEffect(() => {
     const goOnline = () => setIsOffline(false)
@@ -75,7 +84,7 @@ export default function App() {
       window.removeEventListener('offline', goOffline)
       window.removeEventListener('pageshow', handlePageShow)
     }
-  }, [])
+  }, [loadUserData])
 
   useEffect(() => {
     if (user && currentTab) {
@@ -158,48 +167,33 @@ export default function App() {
     //   })
     // })
     return items
-  }, [profile, profileHealth, competencies, projects, openDemands])
+  }, [profile, profileHealth, competencies, projects])
 
   const notifications = isOffline && liveNotifications.length === 0 ? cachedNotifications : liveNotifications
+  const notifOpen = notifForcedOpen || (Boolean(user) && notifications.length > 0 && !notifDismissed)
 
   useEffect(() => {
-    if (!user) return
-    if (liveNotifications.length > 0) {
-      try {
-        localStorage.setItem('talent_rmg_notifications', JSON.stringify(liveNotifications))
-      } catch { /* ignore quota errors */ }
-      setCachedNotifications(liveNotifications)
-      setNotifOpen(true)
-    } else if (isOffline && cachedNotifications.length > 0) {
-      setNotifOpen(true)
-    }
-  }, [user, liveNotifications, isOffline])
+    if (!user || liveNotifications.length === 0) return
+    try {
+      localStorage.setItem('talent_rmg_notifications', JSON.stringify(liveNotifications))
+    } catch { /* ignore quota errors */ }
+  }, [user, liveNotifications])
 
   const refreshHealth = (id) => {
     const target = id || profile?.id || user?.profile?.id
     if (target) getProfileHealthApi(target).then(setProfileHealth).catch((err) => console.warn(err))
   }
 
-  const loadUserData = (u) => {
-    const empId = u?.profile?.id || u?.user_id
-    if (!empId) return
-    getProjectsApi(empId).then((d) => { const l = Array.isArray(d) ? d : d?.results; if (Array.isArray(l)) setProjects(l) }).catch((err) => console.warn(err))
-    getCompetenciesApi(empId).then((d) => { const l = Array.isArray(d) ? d : d?.results; if (Array.isArray(l)) setCompetencies(l) }).catch((err) => console.warn(err))
-    getCertificationsApi(empId).then((d) => { const l = Array.isArray(d) ? d : d?.results; if (Array.isArray(l)) setCertifications(l) }).catch((err) => console.warn(err))
-    getOpenDemandsApi().then((d) => { if (Array.isArray(d)) setOpenDemands(d) }).catch((err) => console.warn(err))
-    refreshHealth(empId)
-  }
-
   const notify = (msg) => { setFeedbackMsg(msg); setTimeout(() => setFeedbackMsg(''), 4500) }
   const handleAuthSuccess = (d) => {
-    setUser(d); if (d.profile) setProfile(d.profile)
+    setUser(d); setNotifDismissed(false); setNotifForcedOpen(false); if (d.profile) setProfile(d.profile)
     loadUserData(d); notify(`Welcome, ${d.profile?.user?.first_name || d.username}!`)
   }
 
   const handleLogout = async () => {
     try { await logoutApi() } catch (err) { console.warn(err) }
-    setUser(null); setCurrentTab('validation-status'); setProfile({ employee_id: '', designation: '', department: '', user: { first_name: '', last_name: '', username: '', email: '' } })
-    setProjects([]); setCompetencies([]); setCertifications([]); setOpenDemands([]); setProfileHealth(null); setJobDescription(''); localStorage.clear(); sessionStorage.clear()
+    setUser(null); setNotifDismissed(false); setNotifForcedOpen(false); setCurrentTab('validation-status'); setProfile({ employee_id: '', designation: '', department: '', user: { first_name: '', last_name: '', username: '', email: '' } })
+    setProjects([]); setCompetencies([]); setCertifications([]); setProfileHealth(null); setJobDescription(''); localStorage.clear(); sessionStorage.clear()
   }
 
   const handleSaveProfile = async (updated) => {
@@ -341,7 +335,7 @@ export default function App() {
     <div className="app-container">
       <Sidebar currentTab={currentTab} setCurrentTab={setCurrentTab} profile={profile} user={user} pendingCount={pendingCount} onOpenRoadmap={() => setRoadmapOpen(true)} onLogout={handleLogout} mobileOpen={mobileSidebarOpen} onToggleMobile={() => setMobileSidebarOpen((v) => !v)} onCloseMobile={() => setMobileSidebarOpen(false)} />
       <main className="main-content">
-        <TopNavbar currentTab={currentTab} profile={profile} health={profileHealth} notificationCount={notifications.length} onOpenNotifications={() => setNotifOpen(true)} onNavigate={setCurrentTab} onLogout={handleLogout} />
+        <TopNavbar currentTab={currentTab} profile={profile} health={profileHealth} notificationCount={notifications.length} onOpenNotifications={() => { setNotifDismissed(false); setNotifForcedOpen(true) }} onNavigate={setCurrentTab} onLogout={handleLogout} />
         <div className="scroll-body">
           {feedbackMsg && <div className="alert alert-success"><span>✅</span><span>{feedbackMsg}</span></div>}
           {currentTab === 'validation-status' && <ValidationStatus competencies={competencies} projects={projects} onAddOrUpdateRating={handleAddOrUpdateRating} onNavigate={setCurrentTab} />}
@@ -362,7 +356,7 @@ export default function App() {
         isOpen={notifOpen}
         isOffline={isOffline}
         notifications={notifications}
-        onClose={() => setNotifOpen(false)}
+        onClose={() => { setNotifForcedOpen(false); setNotifDismissed(true) }}
         onNavigate={setCurrentTab}
         onCompleteReminder={handleCompleteReminder}
       />

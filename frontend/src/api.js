@@ -1,5 +1,4 @@
 // api.js — Central API service for TalentRMG React Frontend
-import { simulateResumeExtraction } from './data/initialData'
 
 async function request(endpoint, options = {}) {
   const isForm = options.body instanceof FormData

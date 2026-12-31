@@ -51,7 +51,7 @@ def extract_pdf_text(raw):
 
 
 def fallback_cert_parse(text, filename):
-    lower = text.lower()
+    lower = f'{text}\n{filename}'.lower()
     org = next((label for kw, label in ORG_HINTS if kw in lower), '')
     id_m = re.search(
         r'(?:credential\s*id|certificate\s*id|license\s*no\.?|id)\s*[:#-]?\s*([A-Z0-9-]{4,})', text, re.IGNORECASE
@@ -114,17 +114,14 @@ def cert_parse_view(request):
         return JsonResponse({'error': 'Unsupported or empty certificate file.'}, status=400)
 
     text = extract_pdf_text(raw) if mime_type == 'application/pdf' else ''
-    if mime_type == 'application/pdf' and not text.strip() and not getattr(settings, 'GEMINI_API_KEY', ''):
-        return JsonResponse({
-            'error': 'No valid certificate text found in the uploaded PDF. Please upload a valid certificate.'
-        }, status=400)
     data = call_gemini_cert_extraction(raw, mime_type, text, uploaded.name)
+    has_org = bool(data and data.get('issuing_organization') and data.get('issuing_organization') != 'Certification Authority')
     has_details = bool(
         data and (
             data.get('credential_id')
             or data.get('credential_url')
             or data.get('issue_date')
-            or (data.get('issuing_organization') and data.get('issuing_organization') != 'Certification Authority')
+            or has_org
             or (mime_type == 'application/pdf' and len(text.strip()) > 20)
             or (mime_type.startswith('image/') and data.get('name'))
         )

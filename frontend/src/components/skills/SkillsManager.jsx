@@ -6,7 +6,6 @@ import BulkSkillModal from './BulkSkillModal'
 
 export default function SkillsManager({
   profile,
-  onSaveProfile,
   competencies,
   projects,
   onAddOrUpdateRating,
@@ -21,12 +20,7 @@ export default function SkillsManager({
   const [editingCompetency, setEditingCompetency] = useState(null)
   const [taxonomy, setTaxonomy] = useState(DEFAULT_SKILL_TAXONOMY)
   const [adminPositions, setAdminPositions] = useState([])
-  const [targetPosition, setTargetPosition] = useState(profile?.target_position || '')
-  const [targetSaved, setTargetSaved] = useState(false)
-
-  useEffect(() => {
-    setTargetPosition(profile?.target_position || '')
-  }, [profile?.target_position])
+  const targetPosition = profile?.target_position || ''
 
   useEffect(() => {
     getSkillsApi()
@@ -41,14 +35,6 @@ export default function SkillsManager({
       })
       .catch(() => {})
   }, [])
-
-  const handleSaveTargetPosition = (e) => {
-    e.preventDefault()
-    if (!onSaveProfile) return
-    onSaveProfile({ ...profile, target_position: targetPosition.trim() })
-    setTargetSaved(true)
-    setTimeout(() => setTargetSaved(false), 3000)
-  }
 
   const filteredCompetencies = competencies.filter((c) => {
     const dimMatch = (c.skill?.dimension || c.dimension) === activeDimension

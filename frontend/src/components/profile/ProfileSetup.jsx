@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import ManualEntryForm from "./ManualEntryForm";
 import EmploymentHistoryCard from "./EmploymentHistoryCard";
 
@@ -6,18 +6,15 @@ export default function ProfileSetup({ profile, onSaveProfile, onNavigate }) {
   const [subTab, setSubTab] = useState("personal");
   const [savedMsg, setSavedMsg] = useState("");
   const [historyError, setHistoryError] = useState("");
-  const [employments, setEmployments] = useState(() =>
-    Array.isArray(profile?.employment_history) ? profile.employment_history : []
-  );
+  const [draftEmployments, setDraftEmployments] = useState(null);
+  const employments = draftEmployments ?? (Array.isArray(profile?.employment_history) ? profile.employment_history : []);
 
-  useEffect(() => {
-    if (Array.isArray(profile?.employment_history)) {
-      setEmployments(profile.employment_history);
-    }
-  }, [profile?.employment_history]);
+  const updateEmployments = (updater) => {
+    setDraftEmployments((prev) => updater(prev ?? (Array.isArray(profile?.employment_history) ? profile.employment_history : [])));
+  };
 
   const handleEmploymentChange = (index, field, value) => {
-    setEmployments((prev) => {
+    updateEmployments((prev) => {
       const next = [...prev];
       next[index] = { ...next[index], [field]: value };
       return next;
@@ -25,14 +22,14 @@ export default function ProfileSetup({ profile, onSaveProfile, onNavigate }) {
   };
 
   const handleAddAnother = () => {
-    setEmployments((prev) => [
+    updateEmployments((prev) => [
       ...prev,
       { id: Date.now(), company: "", role: "", startDate: "", endDate: "" },
     ]);
   };
 
   const handleRemoveEmployment = (index) => {
-    setEmployments((prev) => prev.filter((_, idx) => idx !== index));
+    updateEmployments((prev) => prev.filter((_, idx) => idx !== index));
   };
 
   const handleSaveEmployment = (e) => {
@@ -55,6 +52,7 @@ export default function ProfileSetup({ profile, onSaveProfile, onNavigate }) {
       }
     }
     setHistoryError("");
+    setDraftEmployments(null);
     onSaveProfile({
       ...profile,
       employment_history: employments,

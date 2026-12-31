@@ -5,7 +5,6 @@ import ReadinessChecklist from './ReadinessChecklist'
 
 export default function ProfileOverview({
   profile = {},
-  onSaveProfile,
   projects = [],
   competencies = [],
   certifications = [],
@@ -120,12 +119,13 @@ export default function ProfileOverview({
       })
     }
     if (profile?.resume_file) {
+      const baseTs = profile?.last_substantive_update ? new Date(profile.last_substantive_update).getTime() - 1 : Number.MAX_SAFE_INTEGER
       items.push({
         id: 'resume-upd', icon: '📄', color: '#0284c7',
         title: 'Resume uploaded',
         detail: String(profile.resume_file).split('/').pop(),
         date: 'Saved on server',
-        ts: Date.now() - 1000 * 60 * 5,
+        ts: baseTs,
       })
     }
     projects.forEach((p, idx) => {

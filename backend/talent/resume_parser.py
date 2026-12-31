@@ -43,7 +43,8 @@ def _extract_years_from_text(text):
     if vals:
         best = max(vals)
         return str(int(best)) if best.is_integer() else str(round(best, 1))
-    ranges = re.findall(r'\b(19\d{2}|20\d{2})\s*[-–to]+\s*(19\d{2}|20\d{2}|present|current)\b', text or '', re.IGNORECASE)
+    pat = r'\b(19\d{2}|20\d{2})\s*[-–to]+\s*(19\d{2}|20\d{2}|present|current)\b'
+    ranges = re.findall(pat, text or '', re.IGNORECASE)
     if ranges:
         now_y = datetime.now().year
         starts = [int(a) for a, _ in ranges]
@@ -74,14 +75,10 @@ def compute_skill_years_from_projects(skill_name, projects):
     parts = [p.strip() for p in re.split(r'[/&]', low) if len(p.strip()) >= 2]
     first = parts[0].split()[0].split('.')[0] if parts else ''
     skip = {'individual', 'industrial', 'technical', 'solution', 'financial', 'energy', 'rest'}
-    keys = ('technology_stack', 'individual_responsibilities', 'project_name')
-    intervals = []
+    keys, intervals = ('technology_stack', 'individual_responsibilities', 'project_name'), []
     for proj in (p for p in projects if isinstance(p, dict)):
         hay = ' '.join(str(proj.get(k) or '') for k in keys).lower()
-        matched = any(p in hay for p in parts) or (
-            len(first) >= 3 and first not in skip and re.search(rf'\b{re.escape(first)}\b', hay)
-        )
-        if matched:
+        if any(p in hay for p in parts) or (len(first) >= 3 and first not in skip and re.search(rf'\b{re.escape(first)}\b', hay)):
             s, e = _parse_date(proj.get('start_date')), _parse_date(proj.get('end_date'), date.today())
             if s and e:
                 intervals.append((s, max(s, e)))
@@ -96,17 +93,7 @@ def compute_skill_years_from_projects(skill_name, projects):
 
 def rating_from_years(years):
     yrs = float(years or 0)
-    if yrs <= 0:
-        return 'ZERO'
-    if yrs <= 0.5:
-        return 'TRAINED'
-    if yrs <= 1.0:
-        return 'BEGINNER'
-    if yrs <= 2.0:
-        return 'INTERMEDIATE'
-    if yrs < 5.0:
-        return 'ADVANCED'
-    return 'EXPERT'
+    return next((lbl for t, lbl in ((5.0, 'EXPERT'), (2.0, 'ADVANCED'), (0.5, 'INTERMEDIATE')) if yrs >= t), 'BEGINNER')
 
 
 def fallback_regex_parse(text, filename):
@@ -116,16 +103,11 @@ def fallback_regex_parse(text, filename):
         for n, c, d, _ in DEFAULT_SKILLS
         if re.search(r'\b' + re.escape(n.split('/')[0].split('&')[0].strip().lower()) + r'\b', lower)
     ]
+    yrs_exp = _extract_years_from_text(text)
     if not skills:
-        return {
-            'filename': filename,
-            'extractedYearsOfExperience': _extract_years_from_text(text),
-            'extractedSkills': [],
-            'extractedSummary': '',
-            'extractedProjects': [],
-        }
+        return {'filename': filename, 'extractedYearsOfExperience': yrs_exp, 'extractedSkills': [], 'extractedSummary': '', 'extractedProjects': []}
     return enrich_skills_with_codes({
-        'filename': filename, 'extractedYearsOfExperience': _extract_years_from_text(text), 'extractedSkills': skills,
+        'filename': filename, 'extractedYearsOfExperience': yrs_exp, 'extractedSkills': skills,
         'extractedSummary': text[:260].replace('\n', ' ') + '...' if len(text) > 80 else 'Resume profile imported.',
         'extractedProjects': [{
             'project_name': 'Professional Client Engagement', 'customer_or_employer': 'Enterprise Client',
@@ -159,7 +141,8 @@ def call_gemini_extraction(text, filename):
             data = json.loads(re.sub(r'^```(?:json)?\s*|\s*```$', '', res.text.strip()))
             if isinstance(data, dict):
                 data['filename'] = filename
-                data['extractedYearsOfExperience'] = str(data.get('extractedYearsOfExperience') or _extract_years_from_text(text))
+                yrs = data.get('extractedYearsOfExperience') or _extract_years_from_text(text)
+                data['extractedYearsOfExperience'] = str(yrs)
                 return enrich_skills_with_codes(data)
         except Exception as exc:  # noqa: BLE001
             logger.warning('Gemini model %s failed: %s', m_name, exc)
@@ -182,11 +165,9 @@ def enrich_skills_with_codes(data):
         nm_raw = str(item.get('name') or '').strip()
         if not nm_raw:
             continue
-        nm = nm_raw.lower()
-        match = code_map.get(nm) or next((code_map[k] for k in code_map if k in nm or nm in k), None)
+        match = code_map.get(nm_raw.lower()) or next((code_map[k] for k in code_map if k in nm_raw.lower() or nm_raw.lower() in k), None)
         item['name'], item['confidence'] = nm_raw, item.get('confidence') or '85%'
-        fallback_meta = (item.get('code') or 'SKL-GEN-001', item.get('dimension') or 'TECHNICAL')
-        item['code'], item['dimension'] = match or fallback_meta
+        item['code'], item['dimension'] = match or (item.get('code') or 'SKL-GEN-001', item.get('dimension') or 'TECHNICAL')
         yrs = compute_skill_years_from_projects(nm_raw, projects)
         item['detectedYears'], item['suggestedRating'] = yrs, rating_from_years(yrs)
         norm_skills.append(item)
@@ -198,7 +179,6 @@ def enrich_skills_with_codes(data):
 def resume_parse_view(request):
     if request.method != 'POST':
         return JsonResponse({'error': 'POST method required'}, status=405)
-
     filename, text = 'Pasted_Profile.txt', ''
     if request.FILES.get('resume') or request.FILES.get('file'):
         f = request.FILES.get('resume') or request.FILES.get('file')
@@ -211,14 +191,9 @@ def resume_parse_view(request):
             text = ''
     else:
         text = request.POST.get('resume_text', '')
-
     if not text.strip():
-        return JsonResponse({'error': 'No readable text found in the uploaded file or pasted content. Please upload a valid resume.'}, status=400)
-
+        return JsonResponse({'error': 'No readable text found in the uploaded file or pasted content.'}, status=400)
     extracted = call_gemini_extraction(text, filename)
     if not extracted.get('extractedSkills') and not extracted.get('extractedProjects'):
-        return JsonResponse({
-            'error': 'No valid skills or projects were found in the uploaded file or text. Please upload a valid resume containing skills or project details.'
-        }, status=400)
-
+        return JsonResponse({'error': 'No valid skills or projects were found in the uploaded resume.'}, status=400)
     return JsonResponse({'status': 'success', 'data': extracted})
