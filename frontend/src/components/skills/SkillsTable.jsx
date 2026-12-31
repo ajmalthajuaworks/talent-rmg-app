@@ -21,9 +21,11 @@ export default function SkillsTable({ competencies, onEdit, onDelete }) {
                 <strong>{comp.skill?.name || comp.skill_name}</strong>
               </td>
               <td>
-                <span className="badge badge-rating">
-                  {comp.self_assessed_rating || 'INTERMEDIATE'}
-                </span>
+                {comp.self_assessed_rating ? (
+                  <span className="badge badge-rating">{comp.self_assessed_rating}</span>
+                ) : (
+                  <span style={{ color: '#94a3b8', fontSize: '12px', fontStyle: 'italic' }}>Not rated yet</span>
+                )}
               </td>
               <td>
                 {comp.approved_rating ? (
@@ -66,7 +68,7 @@ export default function SkillsTable({ competencies, onEdit, onDelete }) {
               <td>
                 <div style={{ display: 'flex', gap: '6px' }}>
                   <button onClick={() => onEdit(comp)} className="btn btn-secondary btn-sm">
-                    Edit
+                    {comp.self_assessed_rating ? 'Edit' : 'Rate Skill'}
                   </button>
                   <button
                     onClick={() => {

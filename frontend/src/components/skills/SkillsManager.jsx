@@ -1,10 +1,11 @@
-import { useState } from 'react'
-import { DEFAULT_SKILL_TAXONOMY } from '../../api'
+import { useState, useEffect } from 'react'
+import { DEFAULT_SKILL_TAXONOMY, getSkillsApi, getPositionsApi } from '../../api'
 import SkillsTable from './SkillsTable'
 import SkillRatingModal from './SkillRatingModal'
 import BulkSkillModal from './BulkSkillModal'
 
 export default function SkillsManager({
+  profile,
   competencies,
   projects,
   onAddOrUpdateRating,
@@ -17,6 +18,23 @@ export default function SkillsManager({
   const [modalOpen, setModalOpen] = useState(false)
   const [bulkModalOpen, setBulkModalOpen] = useState(false)
   const [editingCompetency, setEditingCompetency] = useState(null)
+  const [taxonomy, setTaxonomy] = useState(DEFAULT_SKILL_TAXONOMY)
+  const [adminPositions, setAdminPositions] = useState([])
+  const targetPosition = profile?.target_position || ''
+
+  useEffect(() => {
+    getSkillsApi()
+      .then((data) => {
+        const list = Array.isArray(data) ? data : data?.results
+        if (Array.isArray(list) && list.length > 0) setTaxonomy(list)
+      })
+      .catch(() => {})
+    getPositionsApi()
+      .then((data) => {
+        if (Array.isArray(data)) setAdminPositions(data)
+      })
+      .catch(() => {})
+  }, [])
 
   const filteredCompetencies = competencies.filter((c) => {
     const dimMatch = (c.skill?.dimension || c.dimension) === activeDimension
@@ -28,7 +46,7 @@ export default function SkillsManager({
     return true
   })
 
-  const availableTaxonomy = DEFAULT_SKILL_TAXONOMY.filter(
+  const availableTaxonomy = taxonomy.filter(
     (s) => s.dimension === activeDimension
   )
 
@@ -43,6 +61,12 @@ export default function SkillsManager({
   }
 
   const handleModalSubmit = ({ selectedSkill, rating, evidenceIds }) => {
+    if (selectedSkill.isCustom) {
+      setTaxonomy((prev) => [
+        { ...selectedSkill, id: selectedSkill.id || Date.now() },
+        ...prev.filter((s) => s.skill_code !== selectedSkill.skill_code),
+      ])
+    }
     onAddOrUpdateRating({
       id: editingCompetency ? editingCompetency.id : Date.now(),
       skill: selectedSkill,
@@ -61,6 +85,46 @@ export default function SkillsManager({
 
   return (
     <div>
+      <div className="card" style={{ marginBottom: '16px', border: '1px solid #dbeafe', background: '#f8fafc' }}>
+        <div className="card-body" style={{ padding: '14px 20px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+            <span style={{ fontSize: '13px', fontWeight: '700', color: '#0f172a', whiteSpace: 'nowrap' }}>
+              💼 Current Position:
+            </span>
+            <span
+              className="badge"
+              style={{
+                background: targetPosition ? '#eff6ff' : '#f1f5f9',
+                color: targetPosition ? '#1d4ed8' : '#64748b',
+                border: targetPosition ? '1px solid #bfdbfe' : '1px solid #e2e8f0',
+                fontSize: '13px',
+                fontWeight: '700',
+                padding: '5px 12px',
+              }}
+            >
+              {targetPosition || 'Not assigned by Admin yet'}
+            </span>
+            <span style={{ fontSize: '11.5px', color: '#64748b' }}>
+              (Set by Admin)
+            </span>
+          </div>
+          {(() => {
+            const matched = adminPositions.find(
+              (p) => p.title.toLowerCase() === (targetPosition || '').trim().toLowerCase()
+            )
+            if (!matched) return null
+            return (
+              <div style={{ marginTop: '8px', fontSize: '12px', color: '#334155', display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
+                <span><strong>Min Exp:</strong> {matched.min_years_experience}+ yrs</span>
+                {matched.required_skills && (
+                  <span><strong>Required Skills:</strong> {matched.required_skills}</span>
+                )}
+              </div>
+            )
+          })()}
+        </div>
+      </div>
+
       <div className="card">
         <div className="card-header">
           <div className="card-title">
@@ -72,7 +136,7 @@ export default function SkillsManager({
               ⚡ Quick Batch Add / Paste
             </button>
             <button onClick={openAddModal} className="btn btn-primary btn-sm" style={activeDimension === 'FUNCTIONAL' ? { background: '#ea580c', borderColor: '#ea580c' } : {}}>
-              + Rate Single Skill
+              + Add / Rate Skill
             </button>
           </div>
         </div>

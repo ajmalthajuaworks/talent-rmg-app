@@ -55,7 +55,10 @@ class EmployeeProfile(models.Model):
     location = models.CharField(max_length=150, blank=True, null=True)
     summary = models.TextField(blank=True, null=True)
     years_of_experience = models.CharField(max_length=50, blank=True, null=True)
+    target_position = models.CharField(max_length=150, blank=True, null=True)
     linkedin_url = models.CharField(max_length=255, blank=True, null=True)
+    resume_file = models.FileField(upload_to='resumes/', blank=True, null=True)
+    employment_history = models.JSONField(default=list, blank=True)
     
     # Profile Status tracking
     is_profile_complete = models.BooleanField(default=False)
@@ -156,3 +159,18 @@ class Certification(models.Model):
 
     def __str__(self):
         return f"{self.name} - {self.issuing_organization} ({self.employee.user.username})"
+
+
+class TargetPosition(models.Model):
+    """
+    Admin-defined target positions with required skills and minimum years of experience.
+    """
+    title = models.CharField(max_length=150)
+    department = models.CharField(max_length=100, blank=True, default='')
+    min_years_experience = models.FloatField(default=0)
+    required_skills = models.TextField(help_text="Comma separated list of required skills", blank=True, default='')
+    description = models.TextField(blank=True, default='')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"{self.title} ({self.min_years_experience}+ yrs)"

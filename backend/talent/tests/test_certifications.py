@@ -154,3 +154,6 @@ class CertificationTests(TestCase):
 
         bad_res = self.client.post('/api/talent/certifications/parse/', {})
         self.assertEqual(bad_res.status_code, 400)
+        junk = SimpleUploadedFile('random_notes.pdf', b'%PDF-1.4 unrelated notes', content_type='application/pdf')
+        junk_res = self.client.post('/api/talent/certifications/parse/', {'certificate': junk})
+        self.assertEqual(junk_res.status_code, 400)

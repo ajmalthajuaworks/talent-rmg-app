@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{{ full_name }} — Full Employee Profile | TalentRMG Admin</title>
+  <style>
+    :root { --brand: #2563eb; --bg: #f8fafc; --border: #e2e8f0; --text: #0f172a; --muted: #64748b; }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { background: var(--bg); color: var(--text); padding: 24px; }
+    .container { max-width: 1120px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
+    .topbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .btn { padding: 8px 14px; border-radius: 8px; font-size: 13px; font-weight: 600; border: 1px solid var(--border); background: #fff; color: var(--text); text-decoration: none; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+    .btn-primary { background: var(--brand); color: #fff; border-color: var(--brand); }
+    .btn:hover { filter: brightness(0.96); }
+    .card { background: #fff; border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.03); overflow: hidden; }
+    .card-header { padding: 14px 20px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
+    .card-title { font-size: 15px; font-weight: 800; color: var(--text); }
+    .card-body { padding: 20px; }
+    .hero { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
+    .avatar { width: 64px; height: 64px; border-radius: 50%; background: var(--brand); color: #fff; display: grid; place-items: center; font-size: 22px; font-weight: 800; flex-shrink: 0; }
+    .badge { display: inline-block; padding: 3px 9px; border-radius: 6px; font-size: 11px; font-weight: 700; }
+    .badge-ok { background: #dcfce7; color: #15803d; }
+    .badge-warn { background: #fef3c7; color: #b45309; }
+    .badge-bad { background: #fee2e2; color: #dc2626; }
+    .badge-blue { background: #eff6ff; color: #1d4ed8; }
+    .badge-gray { background: #f1f5f9; color: #475569; }
+    .badge-func { background: #fff7ed; color: #ea580c; }
+    .badge-dom { background: #fdf4ff; color: #c026d3; }
+    .info-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 16px 20px; }
+    .info-label { font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .info-value { font-size: 13.5px; font-weight: 600; color: var(--text); margin-top: 3px; word-break: break-word; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid #f1f5f9; vertical-align: top; }
+    th { font-size: 11.5px; text-transform: uppercase; color: var(--muted); background: #f8fafc; }
+    .proj-card { border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; margin-bottom: 12px; background: #fff; }
+    .proj-card:last-child { margin-bottom: 0; }
+    @media print { .no-print { display: none !important; } body { background: #fff; padding: 0; } .card { box-shadow: none; break-inside: avoid; } }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="topbar no-print">
+      <a href="/dashboard/?tab=admin-employees" class="btn">← Back to Employee Directory</a>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        {% if emp.resume_file %}
+          <a href="{{ emp.resume_file.url }}" target="_blank" class="btn">📄 View Resume ↗</a>
+          <a href="{{ emp.resume_file.url }}" download class="btn">⬇ Download Resume</a>
+        {% endif %}
+        <button type="button" onclick="window.print()" class="btn btn-primary">🖨 Print / Save PDF</button>
+      </div>
+    </div>
+
+    <!-- HERO SUMMARY -->
+    <div class="card">
+      <div class="card-body hero">
+        <div style="display:flex;align-items:center;gap:16px;min-width:0;">
+          <div class="avatar">{{ initials }}</div>
+          <div>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <h1 style="font-size:21px;font-weight:800;text-transform:uppercase;">{{ full_name }}</h1>
+              <span class="badge badge-gray" style="font-family:monospace;">{{ emp.employee_id }}</span>
+              <span class="badge {% if emp.is_profile_complete %}badge-ok{% else %}badge-bad{% endif %}">
+                {% if emp.is_profile_complete %}✓ Complete{% else %}✕ Incomplete{% endif %}
+              </span>
+              <span class="badge {% if freshness.freshness_status == 'OVERDUE' %}badge-bad{% elif freshness.freshness_status == 'WARNING' %}badge-warn{% else %}badge-ok{% endif %}">
+                {{ freshness.freshness_status }} · {{ freshness.days_until_due }}d left
+              </span>
+            </div>
+            <div style="font-size:13.5px;color:var(--muted);margin-top:4px;">
+              {{ emp.designation }} · {{ emp.department }}
+              {% if emp.target_position %} · <strong style="color:#1d4ed8;">Current Position: {{ emp.target_position }}</strong>{% endif %}
+            </div>
+          </div>
+        </div>
+        <div style="display:flex;gap:16px;font-size:13px;text-align:center;">
+          <div><div style="font-size:20px;font-weight:800;color:#2563eb;">{{ competencies.count }}</div><div style="font-size:11px;color:var(--muted);font-weight:700;">SKILLS</div></div>
+          <div><div style="font-size:20px;font-weight:800;color:#16a34a;">{{ projects.count }}</div><div style="font-size:11px;color:var(--muted);font-weight:700;">PROJECTS</div></div>
+          <div><div style="font-size:20px;font-weight:800;color:#7c3aed;">{{ certifications|length }}</div><div style="font-size:11px;color:var(--muted);font-weight:700;">CERTS</div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- CONTACT & IDENTITY -->
+    <div class="card">
+      <div class="card-header"><div class="card-title">👤 Personal &amp; Contact Details</div></div>
+      <div class="card-body">
+        <div class="info-grid">
+          <div><div class="info-label">Username</div><div class="info-value">{{ emp.user.username }}</div></div>
+          <div><div class="info-label">Email Address</div><div class="info-value">{{ emp.user.email|default:"—" }}</div></div>
+          <div><div class="info-label">Phone Number</div><div class="info-value">{{ emp.phone|default:"—" }}</div></div>
+          <div><div class="info-label">Location</div><div class="info-value">{{ emp.location|default:"—" }}</div></div>
+          <div><div class="info-label">Years of Experience</div><div class="info-value">{{ emp.years_of_experience|default:"—" }}</div></div>
+          <div><div class="info-label">Current Position</div><div class="info-value" style="color:#1d4ed8;">{{ emp.target_position|default:"Not assigned" }}</div></div>
+          <div>
+            <div class="info-label">LinkedIn</div>
+            <div class="info-value">
+              {% if emp.linkedin_url %}
+                <a href="{{ emp.linkedin_url }}" target="_blank" style="color:var(--brand);">{{ emp.linkedin_url }} ↗</a>
+              {% else %}—{% endif %}
+            </div>
+          </div>
+          <div><div class="info-label">Last Updated</div><div class="info-value">{{ emp.last_substantive_update|date:"Y-m-d H:i" }}</div></div>
+        </div>
+        {% if emp.summary %}
+          <div style="margin-top:16px;padding-top:14px;border-top:1px solid #f1f5f9;">
+            <div class="info-label">Professional Summary / Bio</div>
+            <p style="font-size:13.5px;color:#334155;line-height:1.55;margin-top:4px;">{{ emp.summary }}</p>
+          </div>
+        {% endif %}
+        {% if emp.admin_feedback or emp.reminder_status != 'NONE' %}
+          <div style="margin-top:14px;padding:12px 14px;background:#fffbeb;border:1px solid #fde68a;border-radius:8px;font-size:13px;">
+            <strong>Admin Notice ({{ emp.reminder_status }}):</strong> {{ emp.admin_feedback|default:"Update requested." }}
+          </div>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- EMPLOYMENT HISTORY -->
+    <div class="card">
+      <div class="card-header"><div class="card-title">🕘 Employment History ({{ employment_history|length }})</div></div>
+      <div class="card-body">
+        {% if employment_history %}
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Company</th><th>Role</th><th>Start Date</th><th>End Date</th></tr></thead>
+              <tbody>
+                {% for h in employment_history %}
+                  <tr>
+                    <td><strong>{{ h.company|default:"—" }}</strong></td>
+                    <td>{{ h.role|default:"—" }}</td>
+                    <td>{{ h.startDate|default:"—" }}</td>
+                    <td>{{ h.endDate|default:"Present" }}</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          <p style="color:var(--muted);font-size:13px;">No employment history recorded.</p>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- COMPETENCY RATINGS -->
+    <div class="card">
+      <div class="card-header"><div class="card-title">⚙️ Competency Ratings ({{ competencies.count }})</div></div>
+      <div class="card-body">
+        {% if competencies %}
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Code</th><th>Skill</th><th>Dimension</th><th>Self Rating</th><th>Approved</th><th>Status</th><th>Project Evidence</th><th>Feedback</th></tr></thead>
+              <tbody>
+                {% for c in competencies %}
+                  <tr>
+                    <td><code>{{ c.skill.skill_code }}</code></td>
+                    <td><strong>{{ c.skill.name }}</strong></td>
+                    <td><span class="badge {% if c.skill.dimension == 'FUNCTIONAL' %}badge-func{% elif c.skill.dimension == 'DOMAIN' %}badge-dom{% else %}badge-blue{% endif %}">{{ c.skill.dimension }}</span></td>
+                    <td>{{ c.self_assessed_rating|default:"—" }}</td>
+                    <td>{{ c.approved_rating|default:"—" }}</td>
+                    <td><span class="badge {% if c.validation_status == 'APPROVED' %}badge-ok{% elif c.validation_status == 'REJECTED' %}badge-bad{% else %}badge-warn{% endif %}">{{ c.validation_status }}</span></td>
+                    <td style="font-size:12px;">{% for ev in c.project_evidence.all %}<span class="badge badge-blue" style="margin:2px;">{{ ev.project_name }}</span>{% empty %}—{% endfor %}</td>
+                    <td style="font-size:12px;color:var(--muted);">{{ c.manager_feedback|default:"—" }}</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          <p style="color:var(--muted);font-size:13px;">No competencies rated yet.</p>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- PROJECTS -->
+    <div class="card">
+      <div class="card-header"><div class="card-title">💼 Project Experiences ({{ projects.count }})</div></div>
+      <div class="card-body">
+        {% for p in projects %}
+          <div class="proj-card">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+              <div>
+                <strong style="font-size:14.5px;">{{ p.project_name }}</strong>
+                <span style="font-size:12.5px;color:var(--muted);"> · {{ p.customer_or_employer }} · {{ p.industry }} · {{ p.start_date }} to {{ p.end_date|default:"Present" }}</span>
+              </div>
+              <span class="badge {% if p.validation_status == 'APPROVED' %}badge-ok{% elif p.validation_status == 'REJECTED' %}badge-bad{% else %}badge-warn{% endif %}">{{ p.validation_status }}</span>
+            </div>
+            {% if p.technology_stack %}<div style="font-size:12.5px;margin-bottom:4px;"><strong>Tech Stack:</strong> {{ p.technology_stack }}</div>{% endif %}
+            {% if p.business_problem %}<div style="font-size:12.5px;margin-bottom:4px;"><strong>Business Problem:</strong> {{ p.business_problem }}</div>{% endif %}
+            {% if p.individual_responsibilities %}<div style="font-size:12.5px;margin-bottom:4px;"><strong>Responsibilities:</strong> {{ p.individual_responsibilities }}</div>{% endif %}
+            {% if p.measurable_achievements %}<div style="font-size:12.5px;"><strong>Achievements:</strong> {{ p.measurable_achievements }}</div>{% endif %}
+          </div>
+        {% empty %}
+          <p style="color:var(--muted);font-size:13px;">No projects added yet.</p>
+        {% endfor %}
+      </div>
+    </div>
+
+    <!-- CERTIFICATIONS -->
+    <div class="card">
+      <div class="card-header"><div class="card-title">📜 Certifications ({{ certifications|length }})</div></div>
+      <div class="card-body">
+        {% if certifications %}
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Name</th><th>Issuer</th><th>Issue Date</th><th>Expiry</th><th>Credential</th><th>Status</th></tr></thead>
+              <tbody>
+                {% for cert in certifications %}
+                  <tr>
+                    <td><strong>{{ cert.name }}</strong></td>
+                    <td>{{ cert.issuing_organization }}</td>
+                    <td>{{ cert.issue_date }}</td>
+                    <td>{% if cert.does_not_expire %}No Expiry{% else %}{{ cert.expiration_date|default:"—" }}{% endif %}</td>
+                    <td style="font-size:12px;">
+                      {% if cert.credential_id %}<code>{{ cert.credential_id }}</code>{% endif %}
+                      {% if cert.credential_url %}<div><a href="{{ cert.credential_url }}" target="_blank" style="color:var(--brand);">Verify URL ↗</a></div>{% endif %}
+                      {% if cert.certificate_file %}<div><a href="{{ cert.certificate_file.url }}" target="_blank" style="color:var(--brand);">View File ↗</a></div>{% endif %}
+                    </td>
+                    <td>
+                      <span class="badge {% if cert.verification_status == 'VERIFIED' %}badge-ok{% elif cert.verification_status == 'EXPIRED' %}badge-bad{% elif cert.verification_status == 'EXPIRING_SOON' %}badge-warn{% else %}badge-blue{% endif %}">
+                        {{ cert.verification_status }}
+                      </span>
+                    </td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          <p style="color:var(--muted);font-size:13px;">No certifications added yet.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</body>
+</html>

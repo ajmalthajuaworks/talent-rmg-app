@@ -1,4 +1,4 @@
-export default function ProjectCard({ project, onEdit, onMapSkills, onDelete, isLast }) {
+export default function ProjectCard({ project, onEdit, onMapSkills, onDelete, onResubmit, isLast }) {
   const isCurrent = project.is_current || !project.end_date || project.end_date.toLowerCase() === 'present'
 
   const formatDates = () => {
@@ -102,13 +102,22 @@ export default function ProjectCard({ project, onEdit, onMapSkills, onDelete, is
 
       {/* Row 5: Action Buttons (Left) & Status (Right) */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingLeft: '27px', marginTop: '4px' }}>
-        <div style={{ display: 'flex', gap: '8px' }}>
+        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
           <button type="button" onClick={() => onEdit && onEdit(project)} style={btnStyle}>
             <span>✏️</span> Edit
           </button>
           <button type="button" onClick={() => onMapSkills && onMapSkills(project)} style={btnStyle}>
             <span>🔗</span> Map Skills
           </button>
+          {project.validation_status === 'REJECTED' && (
+            <button
+              type="button"
+              onClick={() => onResubmit && onResubmit(project)}
+              style={{ ...btnStyle, background: '#2563eb', color: '#ffffff', borderColor: '#1d4ed8' }}
+            >
+              <span>🔄</span> Resubmit for Approval
+            </button>
+          )}
           <button
             type="button"
             onClick={() => {
@@ -128,14 +137,19 @@ export default function ProjectCard({ project, onEdit, onMapSkills, onDelete, is
               VALIDATED
             </span>
           )}
-          {!isValidated && isMissingResponsibilities && (
+          {!isValidated && project.validation_status === 'REJECTED' && (
+            <span style={{ background: '#fee2e2', color: '#dc2626', padding: '3px 10px', borderRadius: '6px', fontSize: '11px', fontWeight: '800' }}>
+              REJECTED
+            </span>
+          )}
+          {!isValidated && project.validation_status !== 'REJECTED' && isMissingResponsibilities && (
             <span style={{ background: '#fffbeb', color: '#b45309', padding: '3px 10px', borderRadius: '6px', fontSize: '11.5px', fontWeight: '600', display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
               <span>⚠️</span> Missing individual responsibilities
             </span>
           )}
-          {!isValidated && !isMissingResponsibilities && project.validation_status === 'REJECTED' && (
-            <span style={{ background: '#fee2e2', color: '#dc2626', padding: '3px 10px', borderRadius: '6px', fontSize: '11px', fontWeight: '800' }}>
-              REJECTED
+          {!isValidated && project.validation_status !== 'REJECTED' && !isMissingResponsibilities && (
+            <span style={{ background: '#fef9c3', color: '#a16207', padding: '3px 10px', borderRadius: '6px', fontSize: '11px', fontWeight: '800' }}>
+              PENDING APPROVAL
             </span>
           )}
         </div>

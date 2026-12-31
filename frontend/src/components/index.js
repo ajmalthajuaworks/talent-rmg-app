@@ -8,6 +8,7 @@ export { default as SignupForm } from './auth/SignupForm'
 export { default as Sidebar } from './layout/Sidebar'
 export { default as TopNavbar } from './layout/TopNavbar'
 export { default as RoadmapModal } from './layout/RoadmapModal'
+export { default as NotificationPopup } from './layout/NotificationPopup'
 
 // Profile
 export { default as ProfileOverview } from './profile/ProfileOverview'
@@ -32,6 +33,7 @@ export { default as ResumeUpload } from './resume/ResumeUpload'
 export { default as ResumePreview } from './resume/ResumePreview'
 export { default as ExtractedPreview } from './resume/ExtractedPreview'
 export { default as AiResumeAssistant } from './resume/AiResumeAssistant'
+export { default as CustomerTailorPanel } from './resume/CustomerTailorPanel'
 
 // Certifications
 export { default as CertificationsManager } from './certification/certificate_manage'
@@ -39,3 +41,4 @@ export { default as Certificate_manage } from './certification/certificate_manag
 
 // Growth & Benchmarks
 export { default as GapAnalysis } from './growth/GapAnalysis'
+export { default as JdGapPanel } from './growth/JdGapPanel'

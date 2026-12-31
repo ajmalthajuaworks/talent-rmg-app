@@ -2,6 +2,7 @@
 from rest_framework import viewsets
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 
+from .auth_views import _get_employee_from_cookie
 from .models import (
     Certification,
     CompetencyRating,
@@ -24,6 +25,9 @@ class EmployeeProfileViewSet(viewsets.ModelViewSet):
     serializer_class = EmployeeProfileSerializer
 
     def get_queryset(self):
+        emp_user = _get_employee_from_cookie(self.request)
+        if emp_user:
+            return EmployeeProfile.objects.filter(user=emp_user)
         user = self.request.user
         emp_id = self.request.query_params.get('employee') or self.request.query_params.get('id')
         if emp_id:
@@ -43,20 +47,25 @@ class ProjectExperienceViewSet(viewsets.ModelViewSet):
     serializer_class = ProjectExperienceSerializer
 
     def get_queryset(self):
+        emp_user = _get_employee_from_cookie(self.request)
+        if emp_user:
+            return ProjectExperience.objects.filter(employee__user=emp_user)
         user = self.request.user
         emp_id = self.request.query_params.get('employee')
-        if user.is_authenticated and (user.is_staff or user.is_superuser):
-            return ProjectExperience.objects.filter(employee_id=emp_id) if emp_id else ProjectExperience.objects.all()
-        if user.is_authenticated:
-            return ProjectExperience.objects.filter(employee__user=user)
         if emp_id:
             return ProjectExperience.objects.filter(employee_id=emp_id)
+        if user.is_authenticated and (user.is_staff or user.is_superuser):
+            return ProjectExperience.objects.all()
+        if user.is_authenticated:
+            return ProjectExperience.objects.filter(employee__user=user)
         return ProjectExperience.objects.all()
 
     def perform_create(self, serializer):
-        user = self.request.user
-        if user.is_authenticated and hasattr(user, 'employeeprofile'):
-            obj = serializer.save(employee=user.employeeprofile)
+        emp_user = _get_employee_from_cookie(self.request)
+        if emp_user and hasattr(emp_user, 'employeeprofile'):
+            obj = serializer.save(employee=emp_user.employeeprofile)
+        elif self.request.user.is_authenticated and not (self.request.user.is_staff or self.request.user.is_superuser) and hasattr(self.request.user, 'employeeprofile'):
+            obj = serializer.save(employee=self.request.user.employeeprofile)
         else:
             obj = serializer.save()
         touch_profile_update(obj.employee)
@@ -75,20 +84,25 @@ class CompetencyRatingViewSet(viewsets.ModelViewSet):
     serializer_class = CompetencyRatingSerializer
 
     def get_queryset(self):
+        emp_user = _get_employee_from_cookie(self.request)
+        if emp_user:
+            return CompetencyRating.objects.filter(employee__user=emp_user)
         user = self.request.user
         emp_id = self.request.query_params.get('employee')
-        if user.is_authenticated and (user.is_staff or user.is_superuser):
-            return CompetencyRating.objects.filter(employee_id=emp_id) if emp_id else CompetencyRating.objects.all()
-        if user.is_authenticated:
-            return CompetencyRating.objects.filter(employee__user=user)
         if emp_id:
             return CompetencyRating.objects.filter(employee_id=emp_id)
+        if user.is_authenticated and (user.is_staff or user.is_superuser):
+            return CompetencyRating.objects.all()
+        if user.is_authenticated:
+            return CompetencyRating.objects.filter(employee__user=user)
         return CompetencyRating.objects.all()
 
     def perform_create(self, serializer):
-        user = self.request.user
-        if user.is_authenticated and hasattr(user, 'employeeprofile'):
-            obj = serializer.save(employee=user.employeeprofile, validation_status='PENDING')
+        emp_user = _get_employee_from_cookie(self.request)
+        if emp_user and hasattr(emp_user, 'employeeprofile'):
+            obj = serializer.save(employee=emp_user.employeeprofile, validation_status='PENDING')
+        elif self.request.user.is_authenticated and not (self.request.user.is_staff or self.request.user.is_superuser) and hasattr(self.request.user, 'employeeprofile'):
+            obj = serializer.save(employee=self.request.user.employeeprofile, validation_status='PENDING')
         else:
             obj = serializer.save(validation_status='PENDING')
         touch_profile_update(obj.employee)
