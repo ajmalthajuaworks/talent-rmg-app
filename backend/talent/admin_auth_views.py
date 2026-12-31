@@ -6,6 +6,7 @@ from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.models import User
 from django.http import JsonResponse
 from django.shortcuts import redirect, render
+from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_exempt
 
 from .auth_views import is_api_request
@@ -17,9 +18,12 @@ def parse_auth_data(request):
         except (json.JSONDecodeError, TypeError, ValueError): return {}
     return request.POST
 
+@never_cache
 @csrf_exempt
 def admin_login_page(request):
     """Dedicated Admin & Management Login Page. Enforces manual sign-in."""
+    if request.method == 'GET' and request.user.is_authenticated and (request.user.is_staff or request.user.is_superuser):
+        return redirect('dashboard')
     error = None
     if request.method == 'POST':
         data = parse_auth_data(request)
@@ -50,7 +54,11 @@ def admin_login_page(request):
             status_code = 403 if 'Unauthorized' in (error or '') else 400
             return JsonResponse({'error': error}, status=status_code)
 
-    return render(request, 'talent/admin_login.html', {'error': error})
+    response = render(request, 'talent/admin_login.html', {'error': error})
+    response['Cache-Control'] = 'no-store, no-cache, must-revalidate, max-age=0, private'
+    response['Pragma'] = 'no-cache'
+    response['Expires'] = '0'
+    return response
 
 @csrf_exempt
 def admin_logout_view(request):

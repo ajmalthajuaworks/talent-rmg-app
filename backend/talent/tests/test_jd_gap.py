@@ -81,13 +81,52 @@ class JdGapAnalysisTests(TestCase):
         statuses = {g['name']: g['status'] for g in data['skill_gaps']}
         self.assertEqual(statuses['Kubernetes'], 'MISSING')
         self.assertEqual(data['tailored_project_order'][0]['project_name'], 'Cloud Billing API')
+        self.assertIn('eligibility', data)
+        self.assertIn(data['eligibility']['status'], ('PARTIALLY_ELIGIBLE', 'NOT_ELIGIBLE'))
+        self.assertTrue(len(data['improvement_suggestions']) >= 1)
+
+    @override_settings(GEMINI_API_KEY='')
+    def test_eligibility_levels_and_improvement_suggestions(self):
+        self.profile.years_of_experience = '6'
+        self.profile.save()
+        self.p2.start_date = date(2021, 1, 1)
+        self.p2.end_date = date(2026, 1, 1)
+        self.p2.save()
+        res_ok = self.client.post(
+            '/api/talent/resume/jd-gap/',
+            data=json.dumps({
+                'employee': self.profile.id,
+                'job_description': 'Need 4+ years Python engineer.',
+                'priority_skills': ['Python'],
+            }),
+            content_type='application/json',
+        )
+        self.assertEqual(res_ok.status_code, 200)
+        ok_data = res_ok.json()
+        self.assertEqual(ok_data['eligibility']['status'], 'ELIGIBLE')
+        self.assertTrue(ok_data['improvement_suggestions'])
+
+        res_low = self.client.post(
+            '/api/talent/resume/jd-gap/',
+            data=json.dumps({
+                'employee': self.profile.id,
+                'job_description': 'Need 10+ years Rust & Kubernetes Principal Architect.',
+                'priority_skills': ['Rust', 'Kubernetes'],
+                'required_years': 10,
+            }),
+            content_type='application/json',
+        )
+        self.assertEqual(res_low.status_code, 200)
+        low_data = res_low.json()
+        self.assertEqual(low_data['eligibility']['status'], 'NOT_ELIGIBLE')
+        self.assertTrue(any('Kubernetes' in s or 'Rust' in s for s in low_data['improvement_suggestions']))
 
     @override_settings(GEMINI_API_KEY='test-key')
     def test_mocked_gemini_jd_extraction(self):
         mock_out = {
-            'required_years': 4,
-            'priority_skills': [{'name': 'Python', 'dimension': 'TECHNICAL', 'required_level': 'ADVANCED'}],
-            'secondary_skills': [{'name': 'Docker', 'dimension': 'TECHNICAL', 'required_level': 'INTERMEDIATE'}],
+            'required_years': '4+',
+            'priority_skills': ['Python', {'name': 'AWS Cloud', 'dimension': 'TECHNICAL', 'required_level': 'ADVANCED'}],
+            'secondary_skills': ['Docker', 'Redis'],
         }
         fake_res = SimpleNamespace(text=f"```json\n{json.dumps(mock_out)}\n```")
         with patch('talent.jd_gap_views.genai.GenerativeModel') as mock_cls:
@@ -101,6 +140,7 @@ class JdGapAnalysisTests(TestCase):
         body = res.json()
         self.assertTrue(body['used_ai'])
         self.assertIn('Python', body['priority_skills_list'])
+        self.assertEqual(body['experience_analysis']['required_years'], 4.0)
 
     def test_priority_ordering_customer_resume_and_pdf_sys08(self):
         self.p1.start_date = date(2024, 8, 1)

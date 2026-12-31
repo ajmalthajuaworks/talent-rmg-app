@@ -28,9 +28,22 @@ export default function ProjectsManager({ projects, onAddProject, onUpdateProjec
     setTimeout(() => setToastMsg(''), 4000)
   }
 
+  const handleResubmit = (project) => {
+    onUpdateProject(project.id, { validation_status: 'PENDING' })
+    setToastMsg(`"${project.project_name}" resubmitted for admin approval!`)
+    setTimeout(() => setToastMsg(''), 4000)
+  }
+
   const handleSubmit = (formData) => {
     if (editingProject) {
-      onUpdateProject(editingProject.id, formData)
+      const payload = editingProject.validation_status === 'REJECTED'
+        ? { ...formData, validation_status: 'PENDING' }
+        : formData
+      onUpdateProject(editingProject.id, payload)
+      if (editingProject.validation_status === 'REJECTED') {
+        setToastMsg(`"${formData.project_name || editingProject.project_name}" updated and resubmitted for approval!`)
+        setTimeout(() => setToastMsg(''), 4000)
+      }
     } else {
       onAddProject(formData)
     }
@@ -83,6 +96,7 @@ export default function ProjectsManager({ projects, onAddProject, onUpdateProjec
                 onEdit={openEditModal}
                 onMapSkills={openMapSkills}
                 onDelete={onDeleteProject}
+                onResubmit={handleResubmit}
                 isLast={idx === projects.length - 1}
               />
             ))}

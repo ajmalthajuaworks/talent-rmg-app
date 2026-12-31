@@ -69,6 +69,16 @@ export async function completeReminderApi(employeeId) {
   return request(url, { method: 'POST' })
 }
 
+export async function uploadProfileResumeApi(employeeId, file) {
+  const fd = new FormData()
+  fd.append('resume', file)
+  return request(`/employees/${employeeId}/resume/`, { method: 'POST', body: fd })
+}
+
+export async function deleteProfileResumeApi(employeeId) {
+  return request(`/employees/${employeeId}/resume/`, { method: 'DELETE' })
+}
+
 // ── Projects APIs (Add, Edit, Delete, View) ──────────────────────────────────
 export async function getProjectsApi(employeeId) {
   const query = employeeId ? `?employee=${employeeId}` : ''
@@ -107,6 +117,18 @@ export async function deleteProjectApi(projectId, employeeId) {
 export async function getSkillsApi(dimension) {
   const query = dimension ? `?dimension=${dimension}` : ''
   return request(`/skills/${query}`)
+}
+
+export async function createSkillApi(skillData) {
+  return request('/skills/', { method: 'POST', body: JSON.stringify(skillData) })
+}
+
+export async function getPositionsApi() {
+  return request('/positions/')
+}
+
+export async function getOpenDemandsApi() {
+  return request('/demands/')
 }
 
 export async function getCompetenciesApi(employeeId) {
@@ -170,24 +192,20 @@ export async function deleteCertificationApi(certId) {
 
 // ── AI Resume Parsing API ───────────────────────────────────────────────────
 export async function parseResumeApi(fileOrText) {
-  try {
-    let res = null
-    if (fileOrText instanceof File || fileOrText instanceof Blob) {
-      const fd = new FormData()
-      fd.append('resume', fileOrText)
-      res = await request('/resume/parse/', { method: 'POST', body: fd })
-    } else if (typeof fileOrText === 'string') {
-      res = await request('/resume/parse/', {
-        method: 'POST',
-        body: JSON.stringify({ resume_text: fileOrText })
-      })
-    }
-    if (res && res.data) return res.data
-    if (res && res.extractedSkills) return res
-  } catch (err) {
-    console.warn('Backend AI resume parsing failed, using client heuristic fallback:', err)
+  let res = null
+  if (fileOrText instanceof File || fileOrText instanceof Blob) {
+    const fd = new FormData()
+    fd.append('resume', fileOrText)
+    res = await request('/resume/parse/', { method: 'POST', body: fd })
+  } else if (typeof fileOrText === 'string') {
+    res = await request('/resume/parse/', {
+      method: 'POST',
+      body: JSON.stringify({ resume_text: fileOrText })
+    })
   }
-  return simulateResumeExtraction(fileOrText)
+  if (res && res.data) return res.data
+  if (res && res.extractedSkills) return res
+  throw new Error('No valid skills or projects were found. Please upload a valid resume.')
 }
 
 export { aiResumeAssistApi, analyzeJdGapApi, downloadResumePdfApi, getProfileHealthApi, tailorCustomerResumeApi } from './resumeApi'

@@ -51,5 +51,12 @@ export function computeSkillExperienceMap(projects = []) {
   })
   const skillYears = {}
   Object.entries(buckets).forEach(([k, ivs]) => { skillYears[k] = mergeYears(ivs) })
-  return { skillYears, totalProjectYears: mergeYears(allIntervals) }
+  let totalProjectYears = 0
+  if (allIntervals.length > 0) {
+    const earliestStart = Math.min(...allIntervals.map(([s]) => s))
+    const latestEnd = Math.max(...allIntervals.map(([, e]) => e))
+    const spanDays = Math.max(0, (latestEnd - earliestStart) / DAY_MS)
+    totalProjectYears = Math.round((spanDays / 365.25) * 10) / 10
+  }
+  return { skillYears, totalProjectYears }
 }

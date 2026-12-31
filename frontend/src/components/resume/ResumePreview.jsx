@@ -18,7 +18,7 @@ function SectionTitle({ title }) {
   )
 }
 
-export default function ResumePreview({ profile = {}, projects = [], competencies = [], certifications = [] }) {
+export default function ResumePreview({ profile = {}, projects = [], competencies = [], certifications = [], jobDescription = '', onChangeJobDescription, onNavigate }) {
   const [viewMode, setViewMode] = useState('detailed')
   const [downloading, setDownloading] = useState(false)
   const [tailored, setTailored] = useState(null)
@@ -71,7 +71,7 @@ export default function ResumePreview({ profile = {}, projects = [], competencie
         </div>
       </div>
 
-      <CustomerTailorPanel profile={profile} tailored={tailored} onTailored={setTailored} onReset={() => setTailored(null)} />
+      <CustomerTailorPanel profile={profile} jobDescription={jobDescription} onChangeJobDescription={onChangeJobDescription} tailored={tailored} onTailored={setTailored} onReset={() => setTailored(null)} onNavigate={onNavigate} />
 
       <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '12px', padding: isOnePage ? '24px 32px' : '38px 46px', maxWidth: '850px', margin: '0 auto', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.05)', lineHeight: isOnePage ? '1.45' : '1.6' }}>
         <div style={{ borderBottom: '2.5px solid #2563eb', paddingBottom: isOnePage ? '12px' : '18px', marginBottom: isOnePage ? '14px' : '22px', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: '12px', flexWrap: 'wrap' }}>

@@ -102,6 +102,25 @@ class TailorAndExperienceTests(TestCase):
         for forbidden in ('TEC-', 'ADVANCED', 'Internal manager feedback', 'Internal admin note', 'Kubernetes'):
             self.assertNotIn(forbidden, raw)
 
+    @override_settings(GEMINI_API_KEY='')
+    def test_tailor_with_job_description_only_and_clean_responsibilities(self):
+        res = self.client.post(
+            '/api/talent/resume/tailor/',
+            data=json.dumps({
+                'employee': self.profile.id,
+                'job_description': 'Seeking Senior Cloud Engineer with AWS, Python, and microservices experience.',
+            }),
+            content_type='application/json',
+        )
+        self.assertEqual(res.status_code, 200)
+        body = res.json()
+        self.assertIn('AWS Cloud', body['priority_skills'])
+        self.assertIn('Python', body['priority_skills'])
+        for proj in body['tailored_projects']:
+            self.assertNotIn('Prioritized for customer stack', proj['individual_responsibilities'])
+        for forbidden in ('TEC-', 'ADVANCED', 'Internal manager feedback', 'Internal admin note', 'Kubernetes'):
+            self.assertNotIn(forbidden, str(body))
+
     def test_post_export_pdf_uses_tailored_certs_and_sys08(self):
         custom_summary = 'Tailored AWS Cloud architect summary crafted for FinEdge client.'
         res = self.client.post(

@@ -10,21 +10,51 @@ const STATUS_BADGE = {
 export default function JdGapPanel({ profile, jdResult, onApplyJdResult, onClear }) {
   const [open, setOpen] = useState(true)
   const [jdText, setJdText] = useState('')
+  const [jdFile, setJdFile] = useState(null)
   const [reqYears, setReqYears] = useState('')
   const [prioInput, setPrioInput] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
 
+  const handleFileChange = (e) => {
+    const selected = e.target.files?.[0]
+    e.target.value = ''
+    if (!selected) return
+    if (!/\.(doc|docx|pdf|txt)$/i.test(selected.name)) {
+      setError('Unsupported file format. Please upload a .doc, .docx, .pdf, or .txt file.')
+      return
+    }
+    setError('')
+    setJdFile(selected)
+    if (/\.txt$/i.test(selected.name)) {
+      const reader = new FileReader()
+      reader.onload = () => setJdText(String(reader.result || ''))
+      reader.readAsText(selected)
+    }
+  }
+
   const handleAnalyze = async () => {
     setLoading(true); setError('')
     try {
       const prioritySkills = prioInput.split(',').map((s) => s.trim()).filter(Boolean)
-      const res = await analyzeJdGapApi({
-        employee: profile?.id,
-        job_description: jdText,
-        priority_skills: prioritySkills,
-        required_years: reqYears !== '' ? Number(reqYears) : null,
-      })
+      let res
+      if (jdFile) {
+        const fd = new FormData()
+        if (profile?.id) fd.append('employee', String(profile.id))
+        fd.append('file', jdFile)
+        if (jdText.trim()) fd.append('job_description', jdText)
+        if (prioritySkills.length) fd.append('priority_skills', JSON.stringify(prioritySkills))
+        if (reqYears !== '') fd.append('required_years', String(reqYears))
+        res = await analyzeJdGapApi(fd)
+        if (res?.extracted_jd_text) setJdText(res.extracted_jd_text)
+      } else {
+        res = await analyzeJdGapApi({
+          employee: profile?.id,
+          job_description: jdText,
+          priority_skills: prioritySkills,
+          required_years: reqYears !== '' ? Number(reqYears) : null,
+        })
+      }
       onApplyJdResult(res)
     } catch (err) {
       setError(err?.message || 'Failed to analyze job description.')
@@ -34,11 +64,11 @@ export default function JdGapPanel({ profile, jdResult, onApplyJdResult, onClear
   }
 
   const handleClear = () => {
-    setJdText(''); setReqYears(''); setPrioInput(''); setError(''); onClear()
+    setJdText(''); setJdFile(null); setReqYears(''); setPrioInput(''); setError(''); onClear()
   }
 
   const exp = jdResult?.experience_analysis
-  const canRun = (jdText.trim() || prioInput.trim()) && !loading
+  const canRun = (jdText.trim() || prioInput.trim() || jdFile) && !loading
 
   return (
     <div className="card no-print" style={{ marginBottom: '18px', border: '1px solid #dbeafe' }}>
@@ -61,9 +91,21 @@ export default function JdGapPanel({ profile, jdResult, onApplyJdResult, onClear
 
       {open && (
         <div className="card-body" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+            <label className="btn btn-secondary btn-sm" style={{ cursor: 'pointer', margin: 0 }}>
+              📎 Upload JD (.doc, .docx, .pdf, .txt)
+              <input type="file" accept=".doc,.docx,.pdf,.txt" style={{ display: 'none' }} onChange={handleFileChange} />
+            </label>
+            {jdFile && (
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', background: '#eff6ff', color: '#1d4ed8', border: '1px solid #bfdbfe', padding: '4px 10px', borderRadius: '99px', fontSize: '12px', fontWeight: '600' }}>
+                📄 {jdFile.name}
+                <button type="button" onClick={() => setJdFile(null)} style={{ background: 'none', border: 'none', color: '#dc2626', cursor: 'pointer', fontWeight: '800', padding: 0 }} title="Remove file">✕</button>
+              </span>
+            )}
+          </div>
           <textarea
             className="form-control" rows={3} value={jdText} onChange={(e) => setJdText(e.target.value)}
-            placeholder="Paste Customer Job Description (e.g., Senior Python/AWS Lead with 5+ years experience in Django, Docker, PostgreSQL)..."
+            placeholder="Paste Customer Job Description or upload a .doc / .docx / .pdf / .txt file above..."
           />
           <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'flex-end' }}>
             <div style={{ width: '160px' }}>

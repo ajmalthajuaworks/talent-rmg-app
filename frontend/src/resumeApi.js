@@ -13,7 +13,10 @@ async function fetchTalent(endpoint, options = {}) {
       console.warn(err)
     }
   }
-  if (!res || !res.ok) throw new Error(`Request failed (${res?.status || 'offline'})`)
+  if (!res || !res.ok) {
+    const errData = res ? await res.json().catch(() => ({})) : {}
+    throw new Error(errData.error || errData.detail || `Request failed (${res?.status || 'offline'})`)
+  }
   return res
 }
 
@@ -65,6 +68,14 @@ export async function aiResumeAssistApi(payload) {
 }
 
 export async function analyzeJdGapApi(payload) {
+  if (payload instanceof FormData) {
+    const res = await fetchTalent('/resume/jd-gap/', {
+      method: 'POST',
+      headers: { Accept: 'application/json' },
+      body: payload,
+    })
+    return res.json()
+  }
   const res = await fetchTalent('/resume/jd-gap/', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json' },

@@ -114,5 +114,23 @@ def cert_parse_view(request):
         return JsonResponse({'error': 'Unsupported or empty certificate file.'}, status=400)
 
     text = extract_pdf_text(raw) if mime_type == 'application/pdf' else ''
+    if mime_type == 'application/pdf' and not text.strip() and not getattr(settings, 'GEMINI_API_KEY', ''):
+        return JsonResponse({
+            'error': 'No valid certificate text found in the uploaded PDF. Please upload a valid certificate.'
+        }, status=400)
     data = call_gemini_cert_extraction(raw, mime_type, text, uploaded.name)
+    has_details = bool(
+        data and (
+            data.get('credential_id')
+            or data.get('credential_url')
+            or data.get('issue_date')
+            or (data.get('issuing_organization') and data.get('issuing_organization') != 'Certification Authority')
+            or (mime_type == 'application/pdf' and len(text.strip()) > 20)
+            or (mime_type.startswith('image/') and data.get('name'))
+        )
+    )
+    if not has_details:
+        return JsonResponse({
+            'error': 'No valid certificate details were found in the uploaded file. Please upload a valid certificate.'
+        }, status=400)
     return JsonResponse({'status': 'success', 'data': data})

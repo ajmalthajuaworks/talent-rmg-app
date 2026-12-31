@@ -95,7 +95,18 @@ def compute_skill_years_from_projects(skill_name, projects):
 
 
 def rating_from_years(years):
-    return next((lbl for t, lbl in ((5.0, 'EXPERT'), (2.0, 'ADVANCED'), (0.5, 'INTERMEDIATE')) if years >= t), 'BEGINNER')
+    yrs = float(years or 0)
+    if yrs <= 0:
+        return 'ZERO'
+    if yrs <= 0.5:
+        return 'TRAINED'
+    if yrs <= 1.0:
+        return 'BEGINNER'
+    if yrs <= 2.0:
+        return 'INTERMEDIATE'
+    if yrs < 5.0:
+        return 'ADVANCED'
+    return 'EXPERT'
 
 
 def fallback_regex_parse(text, filename):
@@ -105,6 +116,14 @@ def fallback_regex_parse(text, filename):
         for n, c, d, _ in DEFAULT_SKILLS
         if re.search(r'\b' + re.escape(n.split('/')[0].split('&')[0].strip().lower()) + r'\b', lower)
     ]
+    if not skills:
+        return {
+            'filename': filename,
+            'extractedYearsOfExperience': _extract_years_from_text(text),
+            'extractedSkills': [],
+            'extractedSummary': '',
+            'extractedProjects': [],
+        }
     return enrich_skills_with_codes({
         'filename': filename, 'extractedYearsOfExperience': _extract_years_from_text(text), 'extractedSkills': skills,
         'extractedSummary': text[:260].replace('\n', ' ') + '...' if len(text) > 80 else 'Resume profile imported.',
@@ -112,7 +131,7 @@ def fallback_regex_parse(text, filename):
             'project_name': 'Professional Client Engagement', 'customer_or_employer': 'Enterprise Client',
             'industry': 'Information Technology', 'start_date': '2023-01-01', 'end_date': '',
             'business_problem': 'End-to-end architecture and feature delivery.',
-            'technology_stack': ', '.join([s['name'] for s in skills[:6]]) or 'Python, React, Cloud',
+            'technology_stack': ', '.join([s['name'] for s in skills[:6]]),
             'individual_responsibilities': 'Core development and sprint delivery.',
             'measurable_achievements': 'Delivered production features with on-time milestones.'}],
     })
@@ -194,6 +213,12 @@ def resume_parse_view(request):
         text = request.POST.get('resume_text', '')
 
     if not text.strip():
-        return JsonResponse({'error': 'No resume text or valid file provided for extraction'}, status=400)
+        return JsonResponse({'error': 'No readable text found in the uploaded file or pasted content. Please upload a valid resume.'}, status=400)
 
-    return JsonResponse({'status': 'success', 'data': call_gemini_extraction(text, filename)})
+    extracted = call_gemini_extraction(text, filename)
+    if not extracted.get('extractedSkills') and not extracted.get('extractedProjects'):
+        return JsonResponse({
+            'error': 'No valid skills or projects were found in the uploaded file or text. Please upload a valid resume containing skills or project details.'
+        }, status=400)
+
+    return JsonResponse({'status': 'success', 'data': extracted})

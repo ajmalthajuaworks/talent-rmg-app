@@ -1,9 +1,15 @@
 import { useState } from 'react'
 import { tailorCustomerResumeApi } from '../../api'
 
-export default function CustomerTailorPanel({ profile, tailored, onTailored, onReset }) {
-  const [customerDetails, setCustomerDetails] = useState('')
-  const [wantedSkills, setWantedSkills] = useState('')
+export default function CustomerTailorPanel({
+  profile,
+  jobDescription = '',
+  onChangeJobDescription,
+  tailored,
+  onTailored,
+  onReset,
+  onNavigate,
+}) {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
 
@@ -12,8 +18,7 @@ export default function CustomerTailorPanel({ profile, tailored, onTailored, onR
     try {
       const res = await tailorCustomerResumeApi({
         employee: profile?.id,
-        customer_details: customerDetails,
-        wanted_skills: wantedSkills,
+        job_description: jobDescription,
       })
       onTailored(res)
     } catch (err) {
@@ -24,10 +29,11 @@ export default function CustomerTailorPanel({ profile, tailored, onTailored, onR
   }
 
   const handleReset = () => {
-    setCustomerDetails(''); setWantedSkills(''); setError(''); onReset()
+    setError('')
+    onReset()
   }
 
-  const canRun = (customerDetails.trim() || wantedSkills.trim()) && !loading
+  const canRun = jobDescription.trim().length > 0 && !loading
 
   return (
     <div className="card no-print" style={{ marginBottom: '18px', border: '1px solid #dbeafe' }}>
@@ -38,29 +44,35 @@ export default function CustomerTailorPanel({ profile, tailored, onTailored, onR
         </div>
         {tailored && (
           <span className="badge" style={{ background: '#dcfce7', color: '#15803d', fontWeight: '700' }}>
-            ✓ Tailored for Customer
+            ✓ Tailored to JD
           </span>
         )}
       </div>
+
       <div className="card-body" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-        <textarea
-          className="form-control" rows={3} value={customerDetails}
-          onChange={(e) => setCustomerDetails(e.target.value)}
-          placeholder="Paste Customer Project Details / Requirements (e.g., FinTech cloud migration requiring AWS, Python microservices, and zero-downtime release orchestration)..."
-        />
-        <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'flex-end' }}>
-          <div style={{ flex: 1, minWidth: '240px' }}>
-            <label style={{ fontSize: '11.5px', fontWeight: '700', color: '#475569', display: 'block', marginBottom: '4px' }}>
-              Skills Customer Wants (comma-separated)
-            </label>
-            <input
-              type="text" className="form-control" value={wantedSkills}
-              onChange={(e) => setWantedSkills(e.target.value)}
-              placeholder="e.g. AWS Cloud, Python, Docker, PostgreSQL"
-            />
-          </div>
+        <div>
+          <label style={{ fontSize: '12px', fontWeight: '700', color: '#475569', display: 'block', marginBottom: '6px' }}>
+            Target Role / Client Job Description
+          </label>
+          <textarea
+            className="form-control"
+            rows={4}
+            value={jobDescription}
+            onChange={(e) => onChangeJobDescription && onChangeJobDescription(e.target.value)}
+            placeholder="Paste target role / client Job Description (required skills, years of experience, responsibilities)..."
+          />
+        </div>
+
+        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
           <button type="button" onClick={handleTailor} disabled={!canRun} className="btn btn-primary btn-sm">
-            {loading ? 'Tailoring...' : '✨ AI Tailor Resume'}
+            {loading ? 'Tailoring...' : '✨ Tailor Resume to JD'}
+          </button>
+          <button
+            type="button"
+            onClick={() => onNavigate && onNavigate('gap-analysis')}
+            className="btn btn-secondary btn-sm"
+          >
+            📊 Check JD Eligibility →
           </button>
           {tailored && (
             <button type="button" onClick={handleReset} className="btn btn-secondary btn-sm">
@@ -75,7 +87,7 @@ export default function CustomerTailorPanel({ profile, tailored, onTailored, onR
           <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '8px', padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
             {tailored.priority_skills?.length > 0 && (
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', alignItems: 'center' }}>
-                <span style={{ fontSize: '12px', fontWeight: '700', color: '#0f172a' }}>Arranged Priority Order:</span>
+                <span style={{ fontSize: '12px', fontWeight: '700', color: '#0f172a' }}>JD Priority Order:</span>
                 {tailored.priority_skills.map((s) => (
                   <span key={s} style={{ background: '#eff6ff', color: '#1d4ed8', border: '1px solid #bfdbfe', padding: '2px 8px', borderRadius: '6px', fontSize: '11.5px', fontWeight: '600' }}>
                     {s}

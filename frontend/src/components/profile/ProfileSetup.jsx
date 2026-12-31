@@ -1,46 +1,67 @@
-import { useState } from 'react'
-import ManualEntryForm from './ManualEntryForm'
-import EmploymentHistoryCard from './EmploymentHistoryCard'
+import { useState, useEffect } from "react";
+import ManualEntryForm from "./ManualEntryForm";
+import EmploymentHistoryCard from "./EmploymentHistoryCard";
 
 export default function ProfileSetup({ profile, onSaveProfile, onNavigate }) {
-  const [subTab, setSubTab] = useState('personal')
-  const [savedMsg, setSavedMsg] = useState('')
-  const [employments, setEmployments] = useState([
-    {
-      id: 1,
-      company: profile?.department || 'Accenture Solutions Pvt. Ltd.',
-      role: profile?.designation || 'Application Development Senior Analyst',
-      startDate: '2019-07-15',
-      endDate: ''
+  const [subTab, setSubTab] = useState("personal");
+  const [savedMsg, setSavedMsg] = useState("");
+  const [historyError, setHistoryError] = useState("");
+  const [employments, setEmployments] = useState(() =>
+    Array.isArray(profile?.employment_history) ? profile.employment_history : []
+  );
+
+  useEffect(() => {
+    if (Array.isArray(profile?.employment_history)) {
+      setEmployments(profile.employment_history);
     }
-  ])
+  }, [profile?.employment_history]);
 
   const handleEmploymentChange = (index, field, value) => {
     setEmployments((prev) => {
-      const next = [...prev]
-      next[index] = { ...next[index], [field]: value }
-      return next
-    })
-  }
+      const next = [...prev];
+      next[index] = { ...next[index], [field]: value };
+      return next;
+    });
+  };
 
   const handleAddAnother = () => {
     setEmployments((prev) => [
       ...prev,
-      { id: Date.now(), company: '', role: '', startDate: '', endDate: '' }
-    ])
-  }
+      { id: Date.now(), company: "", role: "", startDate: "", endDate: "" },
+    ]);
+  };
+
+  const handleRemoveEmployment = (index) => {
+    setEmployments((prev) => prev.filter((_, idx) => idx !== index));
+  };
 
   const handleSaveEmployment = (e) => {
-    e.preventDefault()
-    const primary = employments[0]
+    e.preventDefault();
+    const today = new Date().toISOString().split("T")[0];
+    for (let i = 0; i < employments.length; i++) {
+      const emp = employments[i];
+      const label = `History #${i + 1}${emp.company ? ` (${emp.company})` : ""}`;
+      if (emp.startDate && emp.startDate > today) {
+        setHistoryError(`${label}: Start Date cannot be after today (${today}).`);
+        return;
+      }
+      if (emp.endDate && emp.endDate > today) {
+        setHistoryError(`${label}: End Date cannot be after today (${today}).`);
+        return;
+      }
+      if (emp.startDate && emp.endDate && emp.endDate < emp.startDate) {
+        setHistoryError(`${label}: End Date cannot be before Start Date (${emp.startDate}).`);
+        return;
+      }
+    }
+    setHistoryError("");
     onSaveProfile({
       ...profile,
-      designation: primary?.role || profile.designation,
-      department: primary?.company || profile.department
-    })
-    setSavedMsg('Employment history saved successfully!')
-    setTimeout(() => setSavedMsg(''), 4000)
-  }
+      employment_history: employments,
+    });
+    setSavedMsg("Employee history saved successfully!");
+    setTimeout(() => setSavedMsg(""), 4000);
+  };
 
   const handleSaveManual = (form) => {
     onSaveProfile({
@@ -50,71 +71,102 @@ export default function ProfileSetup({ profile, onSaveProfile, onNavigate }) {
         ...profile?.user,
         first_name: form.first_name,
         last_name: form.last_name,
-        email: form.email
-      }
-    })
-    setSavedMsg('Personal details saved successfully!')
-    setTimeout(() => setSavedMsg(''), 4000)
-  }
+        email: form.email,
+      },
+    });
+    setSavedMsg("Personal details saved successfully!");
+    setTimeout(() => setSavedMsg(""), 4000);
+  };
 
   const tabStyle = (tabKey) => ({
-    padding: '12px 4px', background: 'none', border: 'none',
-    borderBottom: subTab === tabKey ? '2.5px solid #2563eb' : '2.5px solid transparent',
-    marginBottom: '-1px', color: subTab === tabKey ? '#2563eb' : '#64748b',
-    fontWeight: subTab === tabKey ? '700' : '600', fontSize: '13.5px', cursor: 'pointer',
-    display: 'flex', alignItems: 'center', gap: '6px'
-  })
+    padding: "12px 4px",
+    background: "none",
+    border: "none",
+    borderBottom:
+      subTab === tabKey ? "2.5px solid #2563eb" : "2.5px solid transparent",
+    marginBottom: "-1px",
+    color: subTab === tabKey ? "#2563eb" : "#64748b",
+    fontWeight: subTab === tabKey ? "700" : "600",
+    fontSize: "13.5px",
+    cursor: "pointer",
+    display: "flex",
+    alignItems: "center",
+    gap: "6px",
+  });
 
   return (
     <div>
-      <div style={{ display: 'flex', gap: '32px', borderBottom: '1px solid #e2e8f0', marginBottom: '24px', background: '#f8fafc', padding: '0 8px' }}>
+      <div
+        style={{
+          display: "flex",
+          gap: "32px",
+          borderBottom: "1px solid #e2e8f0",
+          marginBottom: "24px",
+          background: "#f8fafc",
+          padding: "0 8px",
+        }}
+      >
         <button
           type="button"
-          onClick={() => { setSubTab('upload'); if (onNavigate) onNavigate('resume-upload') }}
-          style={tabStyle('upload')}
+          onClick={() => {
+            setSubTab("upload");
+            if (onNavigate) onNavigate("resume-upload");
+          }}
+          style={tabStyle("upload")}
         >
           <span>📤</span> Upload Resume
         </button>
 
         <button
           type="button"
-          onClick={() => setSubTab('manual')}
-          style={tabStyle('manual')}
+          onClick={() => setSubTab("manual")}
+          style={tabStyle("manual")}
         >
-          <span>📝</span> Manual Entry
+          <span>👤</span> Personal Info
         </button>
 
         <button
           type="button"
-          onClick={() => setSubTab('personal')}
-          style={tabStyle('personal')}
+          onClick={() => setSubTab("personal")}
+          style={tabStyle("personal")}
         >
-          <span>👤</span> Personal Info
+          <span>📝</span> Employee History
         </button>
       </div>
 
       {savedMsg && (
-        <div className="alert alert-success" style={{ marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+        <div
+          className="alert alert-success"
+          style={{
+            marginBottom: "16px",
+            display: "flex",
+            alignItems: "center",
+            gap: "8px",
+          }}
+        >
           <span>✅</span> <strong>{savedMsg}</strong>
         </div>
       )}
 
-      {subTab === 'personal' && (
+      {subTab === "personal" && (
         <EmploymentHistoryCard
+          profile={profile}
           employments={employments}
           onChange={handleEmploymentChange}
           onAdd={handleAddAnother}
+          onRemove={handleRemoveEmployment}
           onSave={handleSaveEmployment}
+          errorMsg={historyError}
         />
       )}
 
-      {subTab === 'manual' && (
+      {subTab === "manual" && (
         <ManualEntryForm
-          key={`${profile?.id || profile?.employee_id || 'manual'}-${profile?.user?.first_name || ''}-${profile?.summary || ''}`}
+          key={`${profile?.id || profile?.employee_id || "manual"}-${profile?.user?.first_name || ""}-${profile?.summary || ""}`}
           profile={profile}
           onSave={handleSaveManual}
         />
       )}
     </div>
-  )
+  );
 }

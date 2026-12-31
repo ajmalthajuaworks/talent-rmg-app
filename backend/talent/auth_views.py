@@ -2,16 +2,47 @@
 from django.contrib import messages
 from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.models import User
+from django.core import signing
 from django.http import JsonResponse
 from django.shortcuts import redirect, render
 from django.views.decorators.csrf import csrf_exempt
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
 from .models import EmployeeProfile
 from .serializers import EmployeeProfileSerializer
+
+EMP_COOKIE_NAME = 'talent_employee_session'
+EMP_COOKIE_SALT = 'talent.employee.session.v1'
+
+
+def _set_employee_cookie(response, user):
+    token = signing.dumps({'uid': user.id}, salt=EMP_COOKIE_SALT)
+    response.set_cookie(
+        EMP_COOKIE_NAME,
+        token,
+        max_age=86400,
+        httponly=True,
+        samesite='Lax',
+    )
+    return response
+
+
+def _get_employee_from_cookie(request):
+    raw = request.COOKIES.get(EMP_COOKIE_NAME)
+    if not raw:
+        return None
+    try:
+        payload = signing.loads(raw, salt=EMP_COOKIE_SALT, max_age=86400)
+        uid = payload.get('uid')
+        if not uid:
+            return None
+        user = User.objects.filter(id=uid, is_staff=False, is_superuser=False).first()
+        return user
+    except (signing.BadSignature, signing.SignatureExpired, ValueError, TypeError):
+        return None
 
 
 def is_api_request(request):
@@ -46,19 +77,22 @@ def login_page(request):
         else:
             user = authenticate(request, username=username, password=password)
             if user is not None:
-                login(request, user)
                 if is_api_request(request):
+                    if user.is_staff or user.is_superuser:
+                        return JsonResponse({'error': 'Admin accounts must sign in through the Admin Portal.'}, status=403)
                     try:
                         profile = EmployeeProfile.objects.get(user=user)
                         profile_data = EmployeeProfileSerializer(profile).data
                     except EmployeeProfile.DoesNotExist:
                         profile_data = None
-                    return JsonResponse({
+                    resp = JsonResponse({
                         'message': 'Login successful.',
                         'user_id': user.id,
                         'username': user.username,
                         'profile': profile_data
                     })
+                    return _set_employee_cookie(resp, user)
+                login(request, user)
                 return redirect(next_url)
             else:
                 error = 'Invalid username or password. Please try again.'
@@ -130,14 +164,15 @@ def signup_page(request):
                 designation=form_data['designation'],
                 department=form_data['department']
             )
-            login(request, user)
             if is_api_request(request):
-                return JsonResponse({
+                resp = JsonResponse({
                     'message': 'Account created successfully.',
                     'user_id': user.id,
                     'username': user.username,
                     'profile': EmployeeProfileSerializer(profile).data
                 }, status=201)
+                return _set_employee_cookie(resp, user)
+            login(request, user)
             messages.success(request, f"Welcome to TalentRMG, {user.first_name or user.username}!")
             return redirect('/dashboard/')
 
@@ -148,19 +183,26 @@ def signup_page(request):
 
 @csrf_exempt
 def logout_view(request):
-    """Logs the user out and redirects to login."""
-    logout(request)
+    """Logs the user out without disconnecting the Admin session when called from the Employee API."""
     if is_api_request(request):
-        return JsonResponse({'message': 'Logged out successfully.'})
+        resp = JsonResponse({'message': 'Logged out successfully.'})
+        resp.delete_cookie(EMP_COOKIE_NAME)
+        return resp
+    logout(request)
     messages.success(request, 'You have been signed out.')
     return redirect('login')
 
 @api_view(['GET'])
-@permission_classes([IsAuthenticated])
+@permission_classes([AllowAny])
 def me_view(request):
-    """Returns the profile of the logged-in employee."""
+    """Returns the profile of the logged-in employee using the isolated employee cookie (never Admin's sessionid)."""
+    emp_user = _get_employee_from_cookie(request)
+    if not emp_user and request.user.is_authenticated and not (request.user.is_staff or request.user.is_superuser):
+        emp_user = request.user
+    if not emp_user:
+        return Response({'detail': 'Authentication credentials were not provided.'}, status=status.HTTP_401_UNAUTHORIZED)
     try:
-        profile = EmployeeProfile.objects.get(user=request.user)
+        profile = EmployeeProfile.objects.get(user=emp_user)
         return Response(EmployeeProfileSerializer(profile).data)
     except EmployeeProfile.DoesNotExist:
         return Response({'detail': 'Employee profile not found.'}, status=status.HTTP_404_NOT_FOUND)

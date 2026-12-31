@@ -9,6 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{% static 'talent/admin_login.css' %}">
+  <style>html, body { overscroll-behavior-x: none; }</style>
 </head>
 <body>
   <div id="login-popup" class="login-popup"></div>
@@ -36,16 +37,16 @@
     {% endfor %}
     {% endif %}
 
-    <form method="POST" action="{% url 'admin_login' %}">
+    <form method="POST" action="{% url 'admin_login' %}" autocomplete="off">
       {% csrf_token %}
       <div class="form-group">
         <label for="username">Admin Username or Email</label>
-        <input type="text" id="username" name="username" class="form-control" placeholder="admin or admin@company.com" required autofocus />
+        <input type="text" id="username" name="username" class="form-control" placeholder="admin or admin@company.com" autocomplete="off" required autofocus />
       </div>
 
       <div class="form-group">
         <label for="password">Password</label>
-        <input type="password" id="password" name="password" class="form-control" placeholder="••••••••••••" required />
+        <input type="password" id="password" name="password" class="form-control" placeholder="••••••••••••" autocomplete="new-password" required />
       </div>
 
       <button type="submit" class="btn-submit">Sign In as Admin →</button>
@@ -96,7 +97,8 @@
         const data = await response.json();
         if (response.ok) {
           showPopup(`✅ ${data.message || 'Admin login successful!'}`, 'success');
-          setTimeout(() => { window.location.href = data.redirect || '/dashboard/'; }, 800);
+          form.reset();
+          setTimeout(() => { window.location.replace(data.redirect || '/dashboard/'); }, 600);
         } else {
           showPopup(`⚠️ ${data.error || 'Authentication failed.'}`, 'error');
           submitBtn.disabled = false;
@@ -107,6 +109,12 @@
         showPopup('⚠️ Network or server error. Please try again.', 'error');
         submitBtn.disabled = false;
         submitBtn.innerText = 'Sign In as Admin →';
+      }
+    });
+    window.addEventListener('pageshow', function (event) {
+      if (event.persisted) {
+        form.reset();
+        window.location.reload();
       }
     });
   </script>

@@ -1,18 +1,64 @@
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useEffect } from 'react'
 import AdjacentSkills from './AdjacentSkills'
+import JdGapPanel from './JdGapPanel'
 import { TARGET_CAREER_PROFILES, RATING_LEVELS } from './careerProfilesData'
 import { computeSkillExperienceMap } from './experienceUtils'
+import { getPositionsApi } from '../../api'
 
-export default function GapAnalysis({ profile = {}, competencies = [], projects = [], onAddOrUpdateRating, onNavigate }) {
+function parseAdminPosition(pos) {
+  const rawSkills = String(pos.required_skills || '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean)
+  const requirements = rawSkills.map((entry, idx) => {
+    const match = entry.match(/^(.*?)\s*\(\s*(\d+(?:\.\d+)?)\s*\+?\s*yrs?\s*\)$/i)
+    const skillName = (match ? match[1] : entry).trim()
+    const minYears = match ? parseFloat(match[2]) : (pos.min_years_experience || 1)
+    const minRating = minYears >= 5 ? 'EXPERT' : minYears >= 3 ? 'ADVANCED' : minYears >= 1 ? 'INTERMEDIATE' : 'BEGINNER'
+    return {
+      skillCode: `POS-${pos.id}-${idx + 1}`,
+      skillName,
+      minYears,
+      minRating,
+      isCore: true,
+    }
+  })
+  return {
+    id: `admin-${pos.id}`,
+    title: pos.title,
+    department: pos.department || 'General',
+    minYears: Number(pos.min_years_experience || 0),
+    experienceTarget: `${Number(pos.min_years_experience || 0)}+ Years`,
+    description: pos.description || `Admin-defined position with ${requirements.length} required skill(s).`,
+    isAdmin: true,
+    requirements,
+  }
+}
+
+export default function GapAnalysis({ profile = {}, competencies = [], projects = [], jobDescription = '', onChangeJobDescription, onAddOrUpdateRating, onNavigate }) {
   const [selectedProfileId, setSelectedProfileId] = useState('fullstack-senior')
-  const [activeGrowthTab, setActiveGrowthTab] = useState('benchmarks')
+  const [activeGrowthTab, setActiveGrowthTab] = useState(() => (jobDescription?.trim() ? 'jd' : 'benchmarks'))
+  const [adminProfiles, setAdminProfiles] = useState([])
+
+  useEffect(() => {
+    getPositionsApi()
+      .then((data) => {
+        if (Array.isArray(data)) setAdminProfiles(data.map(parseAdminPosition))
+      })
+      .catch(() => {})
+  }, [])
+
+  const allProfiles = useMemo(
+    () => [...adminProfiles, ...TARGET_CAREER_PROFILES],
+    [adminProfiles]
+  )
 
   const selectedProfile = useMemo(() => {
-    return TARGET_CAREER_PROFILES.find((p) => p.id === selectedProfileId) || TARGET_CAREER_PROFILES[0]
-  }, [selectedProfileId])
+    return allProfiles.find((p) => p.id === selectedProfileId) || allProfiles[0]
+  }, [allProfiles, selectedProfileId])
 
   const { skillYears, totalProjectYears } = useMemo(() => computeSkillExperienceMap(projects), [projects])
-  const employeeYears = Math.round((parseFloat(profile?.years_of_experience) || totalProjectYears || 0) * 10) / 10
+  const employeeYears = Math.round((totalProjectYears > 0 ? totalProjectYears : (parseFloat(profile?.years_of_experience) || 0)) * 10) / 10
   const expMet = employeeYears >= selectedProfile.minYears
   const expDiff = Math.max(0, Math.round((selectedProfile.minYears - employeeYears) * 10) / 10)
 
@@ -68,10 +114,15 @@ export default function GapAnalysis({ profile = {}, competencies = [], projects 
         <button type="button" onClick={() => setActiveGrowthTab('adjacent')} className={`btn btn-sm ${activeGrowthTab === 'adjacent' ? 'btn-primary' : 'btn-secondary'}`} style={{ fontWeight: '700', borderRadius: '8px' }}>
           🔄 Adjacent & Transferable Skills
         </button>
+        <button type="button" onClick={() => setActiveGrowthTab('jd')} className={`btn btn-sm ${activeGrowthTab === 'jd' ? 'btn-primary' : 'btn-secondary'}`} style={{ fontWeight: '700', borderRadius: '8px' }}>
+          🎯 Job Description Match
+        </button>
       </div>
 
       {activeGrowthTab === 'adjacent' ? (
         <AdjacentSkills competencies={competencies} projects={projects} onAddOrUpdateRating={onAddOrUpdateRating} />
+      ) : activeGrowthTab === 'jd' ? (
+        <JdGapPanel profile={profile} jobDescription={jobDescription} onChangeJobDescription={onChangeJobDescription} onNavigate={onNavigate} />
       ) : (
         <>
           <div className="card" style={{ borderRadius: '12px', border: '1px solid #e2e8f0', background: '#ffffff', boxShadow: '0 1px 3px rgba(0,0,0,0.03)', padding: '24px 28px', marginBottom: '24px' }}>
@@ -87,7 +138,7 @@ export default function GapAnalysis({ profile = {}, competencies = [], projects 
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <span style={{ fontSize: '12.5px', fontWeight: '700', color: '#334155' }}>Target Profile:</span>
                 <select value={selectedProfileId} onChange={(e) => setSelectedProfileId(e.target.value)} className="form-control" style={{ fontWeight: '700', fontSize: '13px', minWidth: '280px', borderColor: '#2563eb' }}>
-                  {TARGET_CAREER_PROFILES.map((p) => (<option key={p.id} value={p.id}>{p.title}</option>))}
+                  {allProfiles.map((p) => (<option key={p.id} value={p.id}>{p.title}</option>))}
                 </select>
               </div>
             </div>

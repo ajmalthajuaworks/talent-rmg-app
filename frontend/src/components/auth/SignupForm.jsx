@@ -1,5 +1,46 @@
 import { useState } from 'react'
 
+const DESIGNATION_OPTIONS = [
+  'Software Engineer',
+  'Senior Software Engineer',
+  'Full Stack Developer',
+  'Frontend Developer',
+  'Backend Developer',
+  'Tech Lead',
+  'Engineering Manager',
+  'Solution Architect',
+  'Cloud / DevOps Engineer',
+  'Data Engineer',
+  'Data Scientist',
+  'QA / Test Engineer',
+  'Business Analyst',
+  'Product Manager',
+  'Project Manager',
+  'Scrum Master',
+  'UI/UX Designer',
+  'RMG Analyst',
+  'Consultant',
+  'Senior Consultant',
+]
+
+const DEPARTMENT_OPTIONS = [
+  'Platform & Cloud Engineering',
+  'Software Engineering',
+  'Product Engineering',
+  'Data & AI Engineering',
+  'Quality Assurance & Testing',
+  'DevOps & Site Reliability',
+  'Cybersecurity & Compliance',
+  'Enterprise Architecture',
+  'Digital Transformation',
+  'Delivery & Project Management',
+  'Resource Management Group (RMG)',
+  'Business Analysis & Consulting',
+  'UI/UX & Design',
+  'IT Operations & Support',
+  'Executive Management',
+]
+
 export default function SignupForm({ onSubmit, loading }) {
   const [formData, setFormData] = useState({
     username: '',
@@ -116,27 +157,33 @@ export default function SignupForm({ onSubmit, loading }) {
         </div>
         <div className="form-group">
           <label>Designation *</label>
-          <input
-            type="text"
+          <select
             className="form-control"
-            placeholder="e.g. Senior Software Engineer"
             value={formData.designation}
             onChange={(e) => handleChange('designation', e.target.value)}
             required
-          />
+          >
+            <option value="">-- Select Designation --</option>
+            {DESIGNATION_OPTIONS.map((opt) => (
+              <option key={opt} value={opt}>{opt}</option>
+            ))}
+          </select>
         </div>
       </div>
 
       <div className="form-group">
         <label>Department *</label>
-        <input
-          type="text"
+        <select
           className="form-control"
-          placeholder="e.g. Platform & Cloud Engineering"
           value={formData.department}
           onChange={(e) => handleChange('department', e.target.value)}
           required
-        />
+        >
+          <option value="">-- Select Department --</option>
+          {DEPARTMENT_OPTIONS.map((opt) => (
+            <option key={opt} value={opt}>{opt}</option>
+          ))}
+        </select>
       </div>
 
       <button type="submit" className="btn btn-primary" style={{ width: '100%', padding: '12px', marginTop: '8px' }} disabled={loading}>
